@@ -3,6 +3,15 @@
 Our own watch firmware for the Waveshare ESP32-S3-Touch-AMOLED-2.06: a clock first, with an app framework
 that later grows into a private app store.
 
+## Screens
+
+| | | | |
+|:-:|:-:|:-:|:-:|
+| ![Clock](docs/screenshots/clock.png) | ![Apps](docs/screenshots/launcher.png) | ![Timer](docs/screenshots/timer.png) | ![Alarms](docs/screenshots/alarms.png) |
+| Clock | Apps | Timer | Alarms |
+| ![Steps](docs/screenshots/steps.png) | ![Wi-Fi](docs/screenshots/wifi.png) | ![Sensors](docs/screenshots/sensors.png) | ![Hardware](docs/screenshots/hardware.png) |
+| Steps | Wi-Fi | Sensors & I/O | Hardware |
+
 ## What works
 
 - **Clock** home screen with five faces (Digital, Minimal, Stack, Analog, Words); swipe left/right to change,
