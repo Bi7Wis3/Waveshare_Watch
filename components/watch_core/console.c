@@ -201,6 +201,20 @@ static int cmd_alarm(int argc, char **argv)
     return 0;
 }
 
+static int cmd_imu(int argc, char **argv)
+{
+    board_imu_data_t d = {0};
+    if (!board_imu_present() || board_imu_read(&d) != ESP_OK) {
+        printf("motion sensor not available\n");
+        return 1;
+    }
+    printf("accel g: % .3f % .3f % .3f\n", d.accel_g[0], d.accel_g[1], d.accel_g[2]);
+    printf("gyro dps: % .2f % .2f % .2f\n", d.gyro_dps[0], d.gyro_dps[1], d.gyro_dps[2]);
+    printf("temp: %.1f C   raw steps: %u   steps today: %u\n", d.temp_c, (unsigned)board_imu_steps(),
+           (unsigned)watch_steps_today());
+    return 0;
+}
+
 static int cmd_wifi(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "set")) {
@@ -267,6 +281,7 @@ void watch_console_start(void)
         {.command = "info", .help = "Battery, touch chip, buttons, I2C scan, memory", .func = cmd_info},
         {.command = "timer", .help = "Show the countdown, start one or stop it: timer [<seconds>|cancel]", .func = cmd_timer},
         {.command = "alarm", .help = "List alarms, or set one: alarm <0-3> <hh> <mm> [off]", .func = cmd_alarm},
+        {.command = "imu", .help = "Motion sensor: accel, gyro, temperature, steps", .func = cmd_imu},
         {.command = "wifi", .help = "wifi [set <ssid> [pass]|on|off|scan]; no args shows status", .func = cmd_wifi},
         {.command = "vibrate", .help = "Run the motor: vibrate [ms]", .func = cmd_vibrate},
         {.command = "sleep", .help = "Test processor sleep: sleep [seconds]", .func = cmd_sleep},

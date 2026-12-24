@@ -65,6 +65,20 @@ typedef enum {
    all running state are kept and the system time keeps counting. The USB connection drops while asleep. */
 board_wake_t board_light_sleep(uint32_t max_ms);
 
+/* ---- Motion sensor (QMI8658: accelerometer + gyroscope, no magnetometer) ---- */
+
+typedef struct {
+    float accel_g[3];  /* x, y, z in g */
+    float gyro_dps[3]; /* x, y, z in degrees per second */
+    float temp_c;      /* the sensor die temperature */
+} board_imu_data_t;
+
+esp_err_t board_imu_init(void);
+bool board_imu_present(void);
+esp_err_t board_imu_read(board_imu_data_t *out);
+/* Steps counted by the sensor's own pedometer since it was started (it resets on power loss). */
+uint32_t board_imu_steps(void);
+
 /* The clock chip keeps UTC. `valid` is false when the chip reports that it lost power. */
 esp_err_t board_rtc_get(struct tm *utc, bool *valid);
 esp_err_t board_rtc_set(const struct tm *utc);

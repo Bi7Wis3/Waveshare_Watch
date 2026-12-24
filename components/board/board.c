@@ -241,6 +241,10 @@ esp_err_t board_init(void)
     ESP_RETURN_ON_ERROR(pmu_init(), TAG, "pmu");
     ESP_RETURN_ON_ERROR(add_device(BOARD_ADDR_RTC, &s_rtc), TAG, "rtc device");
 
+    if (board_imu_init() != ESP_OK) {
+        ESP_LOGW(TAG, "motion sensor unavailable");
+    }
+
     /* Some boards lack the external pull-up on the PWR button line, so both buttons use the internal one. */
     const gpio_config_t btn_cfg = {
         .pin_bit_mask = (1ULL << BOARD_PIN_BTN_BOOT) | (1ULL << BOARD_PIN_BTN_PWR),

@@ -21,6 +21,7 @@ void app_main(void)
     apps_register_all();
     app_manager_start("clock");
     watch_power_init();
+    watch_steps_init();
     board_lvgl_unlock();
 
     watch_wifi_init();

@@ -83,6 +83,13 @@ const char *watch_tz_posix(int index);
 int watch_tz_current_index(void); /* the saved zone's place in the list, or -1 if it is a custom string */
 void watch_tz_set_index(int index);
 
+/* ---- Steps ------------------------------------------------------------- */
+
+void watch_steps_init(void);
+uint32_t watch_steps_today(void);
+uint32_t watch_steps_goal(void);
+void watch_steps_set_goal(uint32_t goal);
+
 /* ---- Wi-Fi and network time -------------------------------------------- */
 
 typedef enum {
