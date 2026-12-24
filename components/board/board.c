@@ -5,6 +5,7 @@
 #include "driver/gpio.h"
 #include "esp_check.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
 
 static const char *TAG = "board";
 
@@ -163,6 +164,35 @@ bool board_button_pressed(board_button_t button)
     default:
         return false;
     }
+}
+
+/* ---- Sleep ------------------------------------------------------------- */
+
+board_wake_t board_light_sleep(uint32_t max_ms)
+{
+    /* Waking by pin works on levels, and arming it replaces the pin's interrupt type. The touch line normally
+       interrupts on its falling edge, so that is switched off here and restored afterwards. */
+    gpio_intr_disable(BOARD_PIN_TOUCH_INT);
+    gpio_wakeup_enable(BOARD_PIN_TOUCH_INT, GPIO_INTR_LOW_LEVEL);
+    gpio_wakeup_enable(BOARD_PIN_BTN_BOOT, GPIO_INTR_LOW_LEVEL);
+    gpio_wakeup_enable(BOARD_PIN_BTN_PWR, GPIO_INTR_HIGH_LEVEL);
+    esp_sleep_enable_gpio_wakeup();
+    esp_sleep_enable_timer_wakeup((uint64_t)max_ms * 1000);
+
+    esp_light_sleep_start();
+
+    esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+    bool button = board_button_pressed(BOARD_BUTTON_BOOT) || board_button_pressed(BOARD_BUTTON_PWR);
+    gpio_wakeup_disable(BOARD_PIN_TOUCH_INT);
+    gpio_wakeup_disable(BOARD_PIN_BTN_BOOT);
+    gpio_wakeup_disable(BOARD_PIN_BTN_PWR);
+    gpio_set_intr_type(BOARD_PIN_TOUCH_INT, GPIO_INTR_NEGEDGE);
+    gpio_intr_enable(BOARD_PIN_TOUCH_INT);
+
+    if (cause == ESP_SLEEP_WAKEUP_TIMER) {
+        return BOARD_WAKE_TIMER;
+    }
+    return button ? BOARD_WAKE_BUTTON : BOARD_WAKE_TOUCH;
 }
 
 /* ---- Bring-up ---------------------------------------------------------- */

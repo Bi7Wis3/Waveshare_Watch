@@ -151,9 +151,23 @@ static int cmd_info(int argc, char **argv)
     for (int i = 0; i < n; i++) {
         printf(" 0x%02x", found[i]);
     }
+    const watch_sleep_stats_t *sleep = watch_sleep_stats();
+    static const char *const wakes[] = {"timer", "touch", "button"};
+    printf("\nsleep: %u times, %u ms in total, last woken by %s", (unsigned)sleep->count,
+           (unsigned)sleep->total_ms, sleep->count ? wakes[sleep->last_wake] : "-");
     printf("\nheap: internal %u free, external %u free\n",
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    return 0;
+}
+
+static int cmd_sleep(int argc, char **argv)
+{
+    int seconds = argc > 1 ? atoi(argv[1]) : 5;
+    printf("sleeping for up to %d s; the USB connection drops meanwhile\n", seconds);
+    board_lvgl_lock(0);
+    watch_sleep_test((uint32_t)seconds * 1000);
+    board_lvgl_unlock();
     return 0;
 }
 
@@ -175,6 +189,7 @@ void watch_console_start(void)
         {.command = "button", .help = "Simulate a button press: button boot|pwr", .func = cmd_button},
         {.command = "screen", .help = "screen [on|off|timeout <s>|brightness <10-255>]", .func = cmd_screen},
         {.command = "info", .help = "Battery, touch chip, buttons, I2C scan, memory", .func = cmd_info},
+        {.command = "sleep", .help = "Test processor sleep: sleep [seconds]", .func = cmd_sleep},
         {.command = "poweroff", .help = "Switch the watch off", .func = cmd_poweroff},
     };
     esp_console_repl_t *repl = NULL;

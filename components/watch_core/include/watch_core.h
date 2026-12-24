@@ -88,6 +88,16 @@ void watch_brightness_set(uint8_t level, bool save);
 int watch_screen_timeout_get(void); /* seconds */
 void watch_screen_timeout_set(int seconds, bool save);
 
+typedef struct {
+    uint32_t count;        /* times the processor slept since boot */
+    uint32_t total_ms;     /* time spent asleep */
+    board_wake_t last_wake;
+} watch_sleep_stats_t;
+
+const watch_sleep_stats_t *watch_sleep_stats(void);
+/* Diagnostics: darken the screen and sleep for up to `ms`, even on USB power. */
+void watch_sleep_test(uint32_t ms);
+
 /* ---- Look -------------------------------------------------------------- */
 
 #define WATCH_COLOR_BG lv_color_black() /* pure black: AMOLED pixels are off, and dark greys shimmer */

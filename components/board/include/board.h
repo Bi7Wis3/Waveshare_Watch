@@ -52,6 +52,16 @@ typedef struct {
 esp_err_t board_power_get_status(board_power_status_t *status);
 void board_power_off(void);
 
+typedef enum {
+    BOARD_WAKE_TIMER,  /* the time given to board_light_sleep() ran out */
+    BOARD_WAKE_TOUCH,  /* a finger on the screen */
+    BOARD_WAKE_BUTTON, /* one of the side buttons, still held when the call returns */
+} board_wake_t;
+
+/* Stops the processor until the screen is touched, a button is pressed or `max_ms` have passed. Memory and
+   all running state are kept and the system time keeps counting. The USB connection drops while asleep. */
+board_wake_t board_light_sleep(uint32_t max_ms);
+
 /* The clock chip keeps UTC. `valid` is false when the chip reports that it lost power. */
 esp_err_t board_rtc_get(struct tm *utc, bool *valid);
 esp_err_t board_rtc_set(const struct tm *utc);
