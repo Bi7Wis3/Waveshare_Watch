@@ -201,6 +201,21 @@ static int cmd_alarm(int argc, char **argv)
     return 0;
 }
 
+static int cmd_rec(int argc, char **argv)
+{
+    if (argc > 1 && !strcmp(argv[1], "start")) {
+        esp_err_t err = watch_recorder_start();
+        printf(err == ESP_OK ? "recording\n" : err == ESP_ERR_NOT_FOUND ? "no SD card\n" : "start failed\n");
+    } else if (argc > 1 && !strcmp(argv[1], "stop")) {
+        watch_recorder_stop();
+    }
+    printf("recorder %s, %u ms, level %d, last %s\n",
+           watch_recorder_state() == WATCH_REC_RECORDING ? "recording" : "idle",
+           (unsigned)watch_recorder_elapsed_ms(), watch_recorder_level(),
+           watch_recorder_last_file() ? watch_recorder_last_file() : "-");
+    return 0;
+}
+
 static int cmd_sd(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "unmount")) {
@@ -208,6 +223,9 @@ static int cmd_sd(int argc, char **argv)
     } else if (board_sd_mount() != ESP_OK) {
         printf("no card (mount failed)\n");
         return 1;
+    } else if (argc > 1 && !strcmp(argv[1], "clean")) {
+        printf("removed %d empty WAV file(s)\n", watch_recorder_cleanup());
+        return 0;
     }
     if (board_sd_mounted()) {
         uint64_t total = 0, freeb = 0;
@@ -216,6 +234,36 @@ static int cmd_sd(int argc, char **argv)
     } else {
         printf("card not mounted\n");
     }
+    return 0;
+}
+
+static int cmd_mic(int argc, char **argv)
+{
+    /* Optional mic mask: 1=MIC1 2=MIC2 4=MIC3 8=MIC4 (bits may be OR'd, e.g. 3 = MIC1+MIC2). */
+    if (argc > 1) {
+        board_audio_mic_select((uint8_t)strtol(argv[1], NULL, 0));
+    }
+    board_audio_mic_stop();
+    if (board_audio_mic_start(16000, 2) != ESP_OK) { /* stereo: two mic slots */
+        printf("mic start failed\n");
+        return 1;
+    }
+    static int16_t buf[512];
+    int lmin = 32767, lmax = -32768, rmin = 32767, rmax = -32768;
+    for (int c = 0; c < 24; c++) {
+        if (board_audio_mic_read(buf, sizeof(buf)) != ESP_OK) {
+            break;
+        }
+        for (int i = 0; i < 512; i += 2) {
+            int l = buf[i], r = buf[i + 1];
+            if (l < lmin) lmin = l;
+            if (l > lmax) lmax = l;
+            if (r < rmin) rmin = r;
+            if (r > rmax) rmax = r;
+        }
+    }
+    board_audio_mic_stop();
+    printf("mic L[%d..%d] pk=%d   R[%d..%d] pk=%d\n", lmin, lmax, lmax - lmin, rmin, rmax, rmax - rmin);
     return 0;
 }
 
@@ -299,7 +347,9 @@ void watch_console_start(void)
         {.command = "info", .help = "Battery, touch chip, buttons, I2C scan, memory", .func = cmd_info},
         {.command = "timer", .help = "Show the countdown, start one or stop it: timer [<seconds>|cancel]", .func = cmd_timer},
         {.command = "alarm", .help = "List alarms, or set one: alarm <0-3> <hh> <mm> [off]", .func = cmd_alarm},
-        {.command = "sd", .help = "Mount the SD card and show its size; sd unmount", .func = cmd_sd},
+        {.command = "rec", .help = "Voice recorder: rec start | rec stop", .func = cmd_rec},
+        {.command = "sd", .help = "SD card: sd | sd clean | sd unmount", .func = cmd_sd},
+        {.command = "mic", .help = "Capture a short mic burst and print raw sample range (diagnostic)", .func = cmd_mic},
         {.command = "imu", .help = "Motion sensor: accel, gyro, temperature, steps", .func = cmd_imu},
         {.command = "wifi", .help = "wifi [set <ssid> [pass]|on|off|scan]; no args shows status", .func = cmd_wifi},
         {.command = "vibrate", .help = "Run the motor: vibrate [ms]", .func = cmd_vibrate},

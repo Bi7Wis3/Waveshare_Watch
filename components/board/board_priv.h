@@ -24,7 +24,15 @@
 #define BOARD_PIN_SD_CLK 2
 #define BOARD_PIN_SD_D0 3
 #define BOARD_PIN_SD_D3 17
-#define BOARD_SD_MOUNT "/sdcard"
+
+/* I2S to the ES8311 codec (mic ADC and speaker DAC). Pins per Waveshare's example
+ * i2s.setPins(bclk 41, ws 45, dout 40, din 42, mclk 16). */
+#define BOARD_PIN_I2S_MCLK 16
+#define BOARD_PIN_I2S_BCLK 41
+#define BOARD_PIN_I2S_WS 45
+#define BOARD_PIN_I2S_DOUT 40 /* ESP -> ES8311 (speaker playback) */
+#define BOARD_PIN_I2S_DIN 42  /* ES8311 ADC -> ESP (microphone) */
+#define BOARD_PIN_SPK_EN 46   /* speaker amplifier enable, active high */
 
 #define BOARD_PIN_MOTOR 18 /* high = on; powered from ALDO3 */
 

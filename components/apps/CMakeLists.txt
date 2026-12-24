@@ -9,6 +9,7 @@ idf_component_register(
          "steps/steps_app.c"
          "sensors/sensors_app.c"
          "sysinfo/sysinfo_app.c"
+         "recorder/recorder_app.c"
          "settings/settings_app.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "clock"

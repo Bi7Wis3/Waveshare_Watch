@@ -1,10 +1,12 @@
 /*
- * microSD card over SDMMC. Only CMD, CLK, D0 and D3 are wired on this board, so the bus runs in 1-bit mode.
- * Mounted as a FAT filesystem at /sdcard. Pins: CMD 1, CLK 2, D0 3, D3 17 (see docs/hardware.md).
+ * microSD card over native SDMMC in 1-bit mode, as Waveshare wire it: CLK 2, CMD 1, D0 3 (D1/D2/D3 are not
+ * data lines here). Mounted as FAT at /sdcard. Sector reads need DMA-capable buffers, so FATFS must keep its
+ * buffers in internal RAM (CONFIG_FATFS_ALLOC_PREFER_EXTRAM=n), or 512-byte reads fail while init still works.
  */
 #include "board.h"
 #include "board_priv.h"
 
+#include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
@@ -23,15 +25,24 @@ esp_err_t board_sd_mount(void)
     if (s_card) {
         return ESP_OK;
     }
+    /* GPIO17 (Waveshare's "SDMMC_CS") is not a data line but is held high so the card stays in SD mode. */
+    const gpio_config_t cs_cfg = {
+        .pin_bit_mask = 1ULL << BOARD_PIN_SD_D3,
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    gpio_config(&cs_cfg);
+    gpio_set_level(BOARD_PIN_SD_D3, 1);
+
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
-    host.max_freq_khz = SDMMC_FREQ_DEFAULT;
 
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
-    slot.width = 1; /* only D0 is usable; D1/D2 are not wired */
+    slot.width = 1;
     slot.clk = BOARD_PIN_SD_CLK;
     slot.cmd = BOARD_PIN_SD_CMD;
     slot.d0 = BOARD_PIN_SD_D0;
-    slot.d3 = BOARD_PIN_SD_D3; /* kept high so the card does not fall into SPI mode */
+    slot.d1 = GPIO_NUM_NC;
+    slot.d2 = GPIO_NUM_NC;
+    slot.d3 = GPIO_NUM_NC;
     slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
 
     const esp_vfs_fat_sdmmc_mount_config_t mount = {

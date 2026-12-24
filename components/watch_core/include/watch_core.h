@@ -90,6 +90,18 @@ uint32_t watch_steps_today(void);
 uint32_t watch_steps_goal(void);
 void watch_steps_set_goal(uint32_t goal);
 
+/* ---- Voice recorder ---------------------------------------------------- */
+
+typedef enum { WATCH_REC_IDLE, WATCH_REC_RECORDING } watch_rec_state_t;
+
+esp_err_t watch_recorder_start(void); /* ESP_ERR_NOT_FOUND = no SD card */
+void watch_recorder_stop(void);
+watch_rec_state_t watch_recorder_state(void);
+uint32_t watch_recorder_elapsed_ms(void);
+int watch_recorder_level(void); /* 0..100 recent peak */
+const char *watch_recorder_last_file(void);
+int watch_recorder_cleanup(void); /* delete header-only/empty WAVs; returns how many removed */
+
 /* ---- Wi-Fi and network time -------------------------------------------- */
 
 typedef enum {

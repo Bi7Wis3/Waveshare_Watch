@@ -83,7 +83,16 @@ uint32_t board_imu_steps(void);
 esp_err_t board_rtc_get(struct tm *utc, bool *valid);
 esp_err_t board_rtc_set(const struct tm *utc);
 
+/* ---- Microphone (ES7210 over I2S) -------------------------------------- */
+
+esp_err_t board_audio_mic_start(uint32_t sample_rate, uint8_t channels);
+esp_err_t board_audio_mic_read(void *buffer, size_t bytes);
+void board_audio_mic_stop(void);
+void board_audio_mic_select(uint8_t mic_mask); /* ES7210_SEL_MICn bits; takes effect on next mic_start */
+
 /* ---- microSD card (FAT at /sdcard) ------------------------------------- */
+
+#define BOARD_SD_MOUNT "/sdcard"
 
 esp_err_t board_sd_mount(void);
 void board_sd_unmount(void);
