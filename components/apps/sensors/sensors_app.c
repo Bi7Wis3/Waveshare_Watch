@@ -12,6 +12,7 @@
 #define LEVEL_RING 150 /* diameter of the level circle */
 #define LEVEL_DOT 34
 #define LEVEL_TRAVEL ((LEVEL_RING - LEVEL_DOT) / 2)
+#define LEVEL_GAIN 3.0f /* amplify small tilts: the dot reaches the edge at about 20 degrees */
 
 static lv_obj_t *s_level_dot, *s_chart, *s_readout, *s_io;
 static lv_chart_series_t *s_sx, *s_sy, *s_sz;
@@ -32,8 +33,8 @@ static void show(void)
 
     /* Bubble level: the dot slides with the tilt. The sensor sits 90 degrees from the screen, so screen X
        comes from accel Y (roll); screen Y comes from accel X with the sign flipped (pitch). */
-    int dx = clampi((int)(imu.accel_g[1] * LEVEL_TRAVEL), -LEVEL_TRAVEL, LEVEL_TRAVEL);
-    int dy = clampi((int)(-imu.accel_g[0] * LEVEL_TRAVEL), -LEVEL_TRAVEL, LEVEL_TRAVEL);
+    int dx = clampi((int)(imu.accel_g[1] * LEVEL_TRAVEL * LEVEL_GAIN), -LEVEL_TRAVEL, LEVEL_TRAVEL);
+    int dy = clampi((int)(-imu.accel_g[0] * LEVEL_TRAVEL * LEVEL_GAIN), -LEVEL_TRAVEL, LEVEL_TRAVEL);
     lv_obj_align(s_level_dot, LV_ALIGN_CENTER, dx, dy);
     bool flat = dx * dx + dy * dy < (LEVEL_TRAVEL / 5) * (LEVEL_TRAVEL / 5);
     lv_obj_set_style_bg_color(s_level_dot, flat ? WATCH_COLOR_GOOD : WATCH_COLOR_ACCENT, 0);
