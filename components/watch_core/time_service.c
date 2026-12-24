@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 #include <sys/time.h>
 #include "esp_log.h"
 #include "watch_core.h"
@@ -39,6 +40,71 @@ void time_service_set(time_t utc)
         ESP_LOGE(TAG, "could not write the clock chip");
     }
     watch_alerts_time_changed();
+}
+
+/* A handful of common zones. The POSIX strings carry each zone's summer-time rule. */
+static const struct {
+    const char *name;
+    const char *posix;
+} s_zones[] = {
+    {"London", "GMT0BST,M3.5.0/1,M10.5.0"},
+    {"Amsterdam", "CET-1CEST,M3.5.0,M10.5.0/3"},
+    {"Athens", "EET-2EEST,M3.5.0/3,M10.5.0/4"},
+    {"Dubai", "<+04>-4"},
+    {"India", "IST-5:30"},
+    {"Singapore", "<+08>-8"},
+    {"Tokyo", "JST-9"},
+    {"Sydney", "AEST-10AEDT,M10.1.0,M4.1.0/3"},
+    {"New York", "EST5EDT,M3.2.0,M11.1.0"},
+    {"Chicago", "CST6CDT,M3.2.0,M11.1.0"},
+    {"Denver", "MST7MDT,M3.2.0,M11.1.0"},
+    {"Los Angeles", "PST8PDT,M3.2.0,M11.1.0"},
+    {"UTC", "UTC0"},
+};
+#define ZONE_COUNT ((int)(sizeof(s_zones) / sizeof(s_zones[0])))
+
+int watch_tz_count(void)
+{
+    return ZONE_COUNT;
+}
+
+const char *watch_tz_name(int index)
+{
+    return (index >= 0 && index < ZONE_COUNT) ? s_zones[index].name : "";
+}
+
+const char *watch_tz_posix(int index)
+{
+    return (index >= 0 && index < ZONE_COUNT) ? s_zones[index].posix : "";
+}
+
+int watch_tz_current_index(void)
+{
+    char tz[64];
+    settings_get_str("tz", tz, sizeof(tz), WATCH_DEFAULT_TZ);
+    for (int i = 0; i < ZONE_COUNT; i++) {
+        if (strcmp(tz, s_zones[i].posix) == 0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void watch_tz_set_index(int index)
+{
+    if (index >= 0 && index < ZONE_COUNT) {
+        time_service_set_tz(s_zones[index].posix);
+    }
+}
+
+void time_service_adopt_system_time(void)
+{
+    time_t now = time(NULL);
+    struct tm t;
+    gmtime_r(&now, &t);
+    if (board_rtc_set(&t) != ESP_OK) {
+        ESP_LOGE(TAG, "could not write the clock chip after a network sync");
+    }
 }
 
 void time_service_set_tz(const char *posix_tz)

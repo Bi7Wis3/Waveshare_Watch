@@ -201,6 +201,32 @@ static int cmd_alarm(int argc, char **argv)
     return 0;
 }
 
+static int cmd_wifi(int argc, char **argv)
+{
+    if (argc >= 3 && !strcmp(argv[1], "set")) {
+        watch_wifi_set_credentials(argv[2], argc > 3 ? argv[3] : "");
+        watch_wifi_set_enabled(true);
+    } else if (argc >= 2 && !strcmp(argv[1], "on")) {
+        watch_wifi_set_enabled(true);
+    } else if (argc >= 2 && !strcmp(argv[1], "off")) {
+        watch_wifi_set_enabled(false);
+    } else if (argc >= 2 && !strcmp(argv[1], "scan")) {
+        watch_wifi_ap_t aps[16];
+        int n = watch_wifi_scan(aps, 16);
+        for (int i = 0; i < n; i++) {
+            printf("  %-32s %4d dBm %s\n", aps[i].ssid, aps[i].rssi, aps[i].open ? "open" : "locked");
+        }
+        printf("%d networks\n", n);
+        return 0;
+    }
+    watch_wifi_status_t st;
+    watch_wifi_get_status(&st);
+    static const char *const words[] = {"off", "idle", "connecting", "connected", "failed"};
+    printf("wifi %s ssid=\"%s\" ip=%s rssi=%d ch=%d time_synced=%d\n", words[st.state], st.ssid, st.ip,
+           st.rssi, st.channel, st.time_synced);
+    return 0;
+}
+
 static int cmd_vibrate(int argc, char **argv)
 {
     int ms = argc > 1 ? atoi(argv[1]) : 500;
@@ -241,6 +267,7 @@ void watch_console_start(void)
         {.command = "info", .help = "Battery, touch chip, buttons, I2C scan, memory", .func = cmd_info},
         {.command = "timer", .help = "Show the countdown, start one or stop it: timer [<seconds>|cancel]", .func = cmd_timer},
         {.command = "alarm", .help = "List alarms, or set one: alarm <0-3> <hh> <mm> [off]", .func = cmd_alarm},
+        {.command = "wifi", .help = "wifi [set <ssid> [pass]|on|off|scan]; no args shows status", .func = cmd_wifi},
         {.command = "vibrate", .help = "Run the motor: vibrate [ms]", .func = cmd_vibrate},
         {.command = "sleep", .help = "Test processor sleep: sleep [seconds]", .func = cmd_sleep},
         {.command = "poweroff", .help = "Switch the watch off", .func = cmd_poweroff},

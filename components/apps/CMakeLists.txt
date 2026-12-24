@@ -5,6 +5,7 @@ idf_component_register(
          "stopwatch/stopwatch_app.c"
          "timer/timer_app.c"
          "alarms/alarms_app.c"
+         "wifi/wifi_app.c"
          "settings/settings_app.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "clock"

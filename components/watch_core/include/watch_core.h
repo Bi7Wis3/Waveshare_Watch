@@ -73,6 +73,49 @@ void time_service_init(void);
 void time_service_set(time_t utc);
 /* POSIX TZ string, for example "CET-1CEST,M3.5.0,M10.5.0/3". Saved across reboots. */
 void time_service_set_tz(const char *posix_tz);
+/* Writes the running system time into the clock chip (used after a network time sync). */
+void time_service_adopt_system_time(void);
+
+/* A short built-in list of named time zones, for the settings picker. */
+int watch_tz_count(void);
+const char *watch_tz_name(int index);
+const char *watch_tz_posix(int index);
+int watch_tz_current_index(void); /* the saved zone's place in the list, or -1 if it is a custom string */
+void watch_tz_set_index(int index);
+
+/* ---- Wi-Fi and network time -------------------------------------------- */
+
+typedef enum {
+    WATCH_WIFI_OFF,
+    WATCH_WIFI_IDLE,       /* on, but no network saved */
+    WATCH_WIFI_CONNECTING,
+    WATCH_WIFI_CONNECTED,
+    WATCH_WIFI_FAILED,     /* tried and gave up: wrong password or out of range */
+} watch_wifi_state_t;
+
+typedef struct {
+    watch_wifi_state_t state;
+    char ssid[33];
+    char ip[16];   /* "192.168.1.23" */
+    int8_t rssi;   /* dBm, negative; 0 when not connected */
+    uint8_t channel;
+    bool time_synced;
+} watch_wifi_status_t;
+
+typedef struct {
+    char ssid[33];
+    int8_t rssi;
+    bool open; /* no password */
+} watch_wifi_ap_t;
+
+void watch_wifi_init(void);
+void watch_wifi_set_enabled(bool enable);
+bool watch_wifi_is_enabled(void);
+void watch_wifi_set_credentials(const char *ssid, const char *password);
+bool watch_wifi_has_credentials(void);
+void watch_wifi_get_status(watch_wifi_status_t *out);
+/* Blocks for a second or two while it scans; returns the number written, strongest first is not guaranteed. */
+int watch_wifi_scan(watch_wifi_ap_t *out, int max);
 
 /* ---- Power, screen and buttons ----------------------------------------- */
 

@@ -7,6 +7,7 @@ static const int s_timeouts[] = {10, 15, 30, 60};
 #define TIMEOUT_COUNT ((int)(sizeof(s_timeouts) / sizeof(s_timeouts[0])))
 
 static lv_obj_t *s_timeout_label;
+static lv_obj_t *s_tz_label;
 
 static void brightness_cb(lv_event_t *e)
 {
@@ -30,6 +31,24 @@ static void timeout_cb(lv_event_t *e)
     }
     watch_screen_timeout_set(s_timeouts[next], true);
     show_timeout();
+}
+
+static void show_tz(void)
+{
+    int i = watch_tz_current_index();
+    lv_label_set_text_fmt(s_tz_label, "Time zone: %s", i >= 0 ? watch_tz_name(i) : "custom");
+}
+
+static void tz_cb(lv_event_t *e)
+{
+    int i = watch_tz_current_index();
+    watch_tz_set_index((i + 1) % watch_tz_count()); /* -1 wraps to 0 */
+    show_tz();
+}
+
+static void wifi_cb(lv_event_t *e)
+{
+    app_manager_launch("wifi");
 }
 
 static void poweroff_cb(lv_event_t *e)
@@ -89,13 +108,21 @@ static void create(lv_obj_t *screen)
     s_timeout_label = pill(page, WATCH_COLOR_SURFACE, timeout_cb, LV_EVENT_CLICKED);
     show_timeout();
 
+    s_tz_label = pill(page, WATCH_COLOR_SURFACE, tz_cb, LV_EVENT_CLICKED);
+    show_tz();
+
+    lv_label_set_text(pill(page, WATCH_COLOR_SURFACE, wifi_cb, LV_EVENT_CLICKED), LV_SYMBOL_WIFI "  Wi-Fi");
+
     const board_power_status_t *power = watch_power_status();
     lv_obj_t *info = lv_label_create(page);
     lv_obj_set_style_text_font(info, watch_font(20), 0);
     lv_obj_set_style_text_color(info, WATCH_COLOR_DIM, 0);
     lv_obj_set_style_text_align(info, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_text_fmt(info, "Version %s\nBattery %d%%  %d mV\nTouch %s", esp_app_get_description()->version,
-                          power->percent, power->millivolts, board_touch_name());
+    watch_wifi_status_t wifi;
+    watch_wifi_get_status(&wifi);
+    lv_label_set_text_fmt(info, "Version %s\nBattery %d%%  %d mV\nTouch %s\nWi-Fi %s", esp_app_get_description()->version,
+                          power->percent, power->millivolts, board_touch_name(),
+                          wifi.state == WATCH_WIFI_CONNECTED ? wifi.ip : "off");
 
     lv_label_set_text(pill(page, lv_color_hex(0xD93025), poweroff_cb, LV_EVENT_LONG_PRESSED), "Hold to power off");
 }
@@ -103,6 +130,7 @@ static void create(lv_obj_t *screen)
 static void destroy(void)
 {
     s_timeout_label = NULL;
+    s_tz_label = NULL;
 }
 
 const watch_app_t settings_app = {

@@ -23,6 +23,8 @@ void app_main(void)
     watch_power_init();
     board_lvgl_unlock();
 
+    watch_wifi_init();
+
     /* Let the first frame reach the panel before it lights up. */
     vTaskDelay(pdMS_TO_TICKS(150));
     board_lvgl_lock(0);
