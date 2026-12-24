@@ -1,0 +1,67 @@
+/*
+ * Board layer for the Waveshare ESP32-S3-Touch-AMOLED-2.06.
+ * Everything that knows a pin number or a chip register lives in this component.
+ * See docs/hardware.md for the pin map and the sources behind it.
+ */
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <time.h>
+#include "esp_err.h"
+#include "lvgl.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define BOARD_LCD_H_RES 410
+#define BOARD_LCD_V_RES 502
+/* The glass has rounded corners (about 120 px, measured by an owner, not official). */
+#define BOARD_LCD_CORNER_RADIUS 120
+
+/* I2C bus, power chip, clock chip and buttons. Call once, first. */
+esp_err_t board_init(void);
+
+/* Panel, LVGL and touch. The panel starts dark: call board_display_set_brightness() after the first frame. */
+lv_display_t *board_display_start(void);
+lv_indev_t *board_touch_indev(void);
+esp_err_t board_display_set_brightness(uint8_t level); /* 0-255 */
+esp_err_t board_display_power(bool on);
+
+/* LVGL runs in its own task. Any other task must hold this lock around lv_* calls. */
+bool board_lvgl_lock(uint32_t timeout_ms); /* 0 = wait forever */
+void board_lvgl_unlock(void);
+
+typedef enum {
+    BOARD_BUTTON_BOOT, /* lower side button */
+    BOARD_BUTTON_PWR,  /* power button, also wired to the power chip */
+    BOARD_BUTTON_COUNT,
+} board_button_t;
+
+bool board_button_pressed(board_button_t button);
+
+typedef struct {
+    bool battery_present;
+    bool charging;
+    bool usb_power;
+    int percent;    /* 0-100, or -1 when unknown */
+    int millivolts; /* battery voltage, or -1 when unknown */
+} board_power_status_t;
+
+esp_err_t board_power_get_status(board_power_status_t *status);
+void board_power_off(void);
+
+/* The clock chip keeps UTC. `valid` is false when the chip reports that it lost power. */
+esp_err_t board_rtc_get(struct tm *utc, bool *valid);
+esp_err_t board_rtc_set(const struct tm *utc);
+
+/* Addresses that answer on the I2C bus, for diagnostics. Returns the count. */
+int board_i2c_scan(uint8_t *addresses, int max);
+const char *board_touch_name(void);
+/* Number of touches since boot and where the last one landed, for diagnostics. */
+uint32_t board_touch_stats(int *last_x, int *last_y);
+
+#ifdef __cplusplus
+}
+#endif

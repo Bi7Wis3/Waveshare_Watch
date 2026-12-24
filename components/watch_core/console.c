@@ -1,0 +1,194 @@
+/*
+ * Command console over the USB cable. Used by tools/watch.py to set the time and take screenshots,
+ * and by hand (idf.py monitor) for diagnostics. Type "help" for the list.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include "esp_console.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "mbedtls/base64.h"
+#include "watch_core.h"
+
+static int cmd_time(int argc, char **argv)
+{
+    if (argc > 1) {
+        time_service_set((time_t)strtoll(argv[1], NULL, 10));
+    }
+    time_t now = time(NULL);
+    struct tm local;
+    localtime_r(&now, &local);
+    char text[40];
+    strftime(text, sizeof(text), "%Y-%m-%d %H:%M:%S %Z", &local);
+    printf("time %lld %s\n", (long long)now, text);
+    return 0;
+}
+
+static int cmd_tz(int argc, char **argv)
+{
+    if (argc > 1) {
+        time_service_set_tz(argv[1]);
+    }
+    printf("tz %s\n", getenv("TZ"));
+    return 0;
+}
+
+/* Sends the current screen between "#SHOT w h" and "#SHOT_END", one line per row: the row number, a space and
+   the row's RGB565 pixels in base64. Each row is flushed on its own because the USB link drops bytes when
+   it is flooded; the row numbers let the receiver notice and ask again. */
+static int cmd_shot(int argc, char **argv)
+{
+    board_lvgl_lock(0);
+    lv_draw_buf_t *snap = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
+    board_lvgl_unlock();
+    if (!snap) {
+        printf("#SHOT_FAILED\n");
+        return 1;
+    }
+    const uint32_t w = snap->header.w, h = snap->header.h, stride = snap->header.stride;
+    const size_t line_len = 4 * ((w * 2 + 2) / 3) + 1;
+    unsigned char *line = malloc(line_len);
+    if (line) {
+        printf("#SHOT %u %u\n", (unsigned)w, (unsigned)h);
+        for (uint32_t y = 0; y < h; y++) {
+            size_t out = 0;
+            mbedtls_base64_encode(line, line_len, &out, snap->data + y * stride, w * 2);
+            printf("%u ", (unsigned)y);
+            fwrite(line, 1, out, stdout);
+            fputc('\n', stdout);
+            fflush(stdout);
+            fsync(fileno(stdout));
+        }
+        printf("#SHOT_END\n");
+        free(line);
+    }
+    board_lvgl_lock(0);
+    lv_draw_buf_destroy(snap);
+    board_lvgl_unlock();
+    return 0;
+}
+
+static int cmd_app(int argc, char **argv)
+{
+    board_lvgl_lock(0);
+    if (argc > 1) {
+        if (!app_manager_launch(argv[1])) {
+            printf("no such app\n");
+        }
+    }
+    for (size_t i = 0; i < app_manager_count(); i++) {
+        const watch_app_t *app = app_manager_get(i);
+        printf("%c %s (%s)\n", app == app_manager_current() ? '*' : ' ', app->id, app->name);
+    }
+    board_lvgl_unlock();
+    return 0;
+}
+
+static int cmd_swipe(int argc, char **argv)
+{
+    lv_dir_t dir = LV_DIR_NONE;
+    if (argc > 1) {
+        dir = !strcmp(argv[1], "left") ? LV_DIR_LEFT : !strcmp(argv[1], "right") ? LV_DIR_RIGHT
+            : !strcmp(argv[1], "up") ? LV_DIR_TOP : !strcmp(argv[1], "down") ? LV_DIR_BOTTOM : LV_DIR_NONE;
+    }
+    if (dir == LV_DIR_NONE) {
+        printf("usage: swipe left|right|up|down\n");
+        return 1;
+    }
+    board_lvgl_lock(0);
+    bool used = app_manager_gesture(dir);
+    board_lvgl_unlock();
+    printf("swipe %s\n", used ? "handled" : "ignored");
+    return 0;
+}
+
+static int cmd_button(int argc, char **argv)
+{
+    if (argc < 2 || (strcmp(argv[1], "boot") && strcmp(argv[1], "pwr"))) {
+        printf("usage: button boot|pwr\n");
+        return 1;
+    }
+    board_lvgl_lock(0);
+    watch_power_button(!strcmp(argv[1], "boot") ? BOARD_BUTTON_BOOT : BOARD_BUTTON_PWR);
+    board_lvgl_unlock();
+    return 0;
+}
+
+static int cmd_screen(int argc, char **argv)
+{
+    board_lvgl_lock(0);
+    if (argc > 1 && !strcmp(argv[1], "on")) {
+        watch_screen_on();
+    } else if (argc > 1 && !strcmp(argv[1], "off")) {
+        watch_screen_off();
+    } else if (argc > 2 && !strcmp(argv[1], "timeout")) {
+        watch_screen_timeout_set(atoi(argv[2]), true);
+    } else if (argc > 2 && !strcmp(argv[1], "brightness")) {
+        watch_brightness_set(atoi(argv[2]), true);
+    }
+    printf("screen %s, brightness %d, timeout %d s\n", watch_screen_is_on() ? "on" : "off",
+           watch_brightness_get(), watch_screen_timeout_get());
+    board_lvgl_unlock();
+    return 0;
+}
+
+static int cmd_info(int argc, char **argv)
+{
+    board_power_status_t p;
+    board_power_get_status(&p);
+    printf("battery: present=%d percent=%d millivolts=%d charging=%d usb=%d\n", p.battery_present, p.percent,
+           p.millivolts, p.charging, p.usb_power);
+    int x, y;
+    uint32_t presses = board_touch_stats(&x, &y);
+    printf("touch: %s, %u presses since boot, last at %d,%d\n", board_touch_name(), (unsigned)presses, x, y);
+    printf("buttons: boot=%d pwr=%d\n", board_button_pressed(BOARD_BUTTON_BOOT),
+           board_button_pressed(BOARD_BUTTON_PWR));
+    uint8_t found[32];
+    int n = board_i2c_scan(found, sizeof(found));
+    printf("i2c:");
+    for (int i = 0; i < n; i++) {
+        printf(" 0x%02x", found[i]);
+    }
+    printf("\nheap: internal %u free, external %u free\n",
+           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+           (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    return 0;
+}
+
+static int cmd_poweroff(int argc, char **argv)
+{
+    printf("powering off\n");
+    board_power_off();
+    return 0;
+}
+
+void watch_console_start(void)
+{
+    static const esp_console_cmd_t commands[] = {
+        {.command = "time", .help = "Show the time, or set it: time <seconds since 1970 UTC>", .func = cmd_time},
+        {.command = "tz", .help = "Show or set the time zone (POSIX TZ string)", .func = cmd_tz},
+        {.command = "shot", .help = "Dump a screenshot (use tools/watch.py shot)", .func = cmd_shot},
+        {.command = "app", .help = "List apps, or open one: app <id>", .func = cmd_app},
+        {.command = "swipe", .help = "Simulate a swipe: swipe left|right|up|down", .func = cmd_swipe},
+        {.command = "button", .help = "Simulate a button press: button boot|pwr", .func = cmd_button},
+        {.command = "screen", .help = "screen [on|off|timeout <s>|brightness <10-255>]", .func = cmd_screen},
+        {.command = "info", .help = "Battery, touch chip, buttons, I2C scan, memory", .func = cmd_info},
+        {.command = "poweroff", .help = "Switch the watch off", .func = cmd_poweroff},
+    };
+    esp_console_repl_t *repl = NULL;
+    esp_console_repl_config_t repl_cfg = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
+    repl_cfg.prompt = "watch>";
+    repl_cfg.task_stack_size = 6144;
+    esp_console_dev_usb_serial_jtag_config_t dev_cfg = ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
+    if (esp_console_new_repl_usb_serial_jtag(&dev_cfg, &repl_cfg, &repl) != ESP_OK) {
+        ESP_LOGE("console", "console unavailable");
+        return;
+    }
+    esp_console_register_help_command();
+    for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
+        esp_console_cmd_register(&commands[i]);
+    }
+    esp_console_start_repl(repl);
+}

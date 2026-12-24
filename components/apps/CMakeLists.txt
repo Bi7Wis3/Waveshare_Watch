@@ -1,0 +1,10 @@
+idf_component_register(
+    SRCS "apps.c"
+         "clock/clock_app.c" "clock/face_digital.c" "clock/face_stack.c" "clock/face_analog.c"
+         "launcher/launcher_app.c"
+         "stopwatch/stopwatch_app.c"
+         "settings/settings_app.c"
+    INCLUDE_DIRS "include"
+    PRIV_INCLUDE_DIRS "clock"
+    REQUIRES watch_core
+    PRIV_REQUIRES esp_timer esp_app_format)

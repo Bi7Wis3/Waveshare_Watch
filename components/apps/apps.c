@@ -1,0 +1,16 @@
+#include "apps.h"
+#include "watch_core.h"
+
+extern const watch_app_t clock_app;
+extern const watch_app_t launcher_app;
+extern const watch_app_t stopwatch_app;
+extern const watch_app_t settings_app;
+
+/* To add an app: write it in its own folder, list its source in CMakeLists.txt and register it here. */
+void apps_register_all(void)
+{
+    app_manager_register(&clock_app);
+    app_manager_register(&launcher_app);
+    app_manager_register(&stopwatch_app);
+    app_manager_register(&settings_app);
+}
