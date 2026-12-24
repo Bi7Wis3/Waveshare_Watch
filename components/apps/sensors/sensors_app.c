@@ -30,10 +30,10 @@ static void show(void)
         return;
     }
 
-    /* Bubble level: the dot slides with the tilt. The sensor axes sit 90 degrees (counter-clockwise) from
-       the screen, so the screen X comes from accel Y and the screen Y from accel X. */
+    /* Bubble level: the dot slides with the tilt. The sensor sits 90 degrees from the screen, so screen X
+       comes from accel Y (roll); screen Y comes from accel X with the sign flipped (pitch). */
     int dx = clampi((int)(imu.accel_g[1] * LEVEL_TRAVEL), -LEVEL_TRAVEL, LEVEL_TRAVEL);
-    int dy = clampi((int)(imu.accel_g[0] * LEVEL_TRAVEL), -LEVEL_TRAVEL, LEVEL_TRAVEL);
+    int dy = clampi((int)(-imu.accel_g[0] * LEVEL_TRAVEL), -LEVEL_TRAVEL, LEVEL_TRAVEL);
     lv_obj_align(s_level_dot, LV_ALIGN_CENTER, dx, dy);
     bool flat = dx * dx + dy * dy < (LEVEL_TRAVEL / 5) * (LEVEL_TRAVEL / 5);
     lv_obj_set_style_bg_color(s_level_dot, flat ? WATCH_COLOR_GOOD : WATCH_COLOR_ACCENT, 0);
