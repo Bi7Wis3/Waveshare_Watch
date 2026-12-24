@@ -98,6 +98,46 @@ const watch_sleep_stats_t *watch_sleep_stats(void);
 /* Diagnostics: darken the screen and sleep for up to `ms`, even on USB power. */
 void watch_sleep_test(uint32_t ms);
 
+/* ---- Countdown timer, alarms and alerts -------------------------------- */
+
+/* One countdown timer. It keeps counting whatever app is open and rings with a full-screen alert. */
+typedef enum {
+    WATCH_TIMER_IDLE,
+    WATCH_TIMER_RUNNING,
+    WATCH_TIMER_PAUSED,
+} watch_timer_state_t;
+
+watch_timer_state_t watch_timer_state(void);
+uint32_t watch_timer_length_s(void);
+void watch_timer_set_length(uint32_t seconds); /* saved across reboots */
+void watch_timer_start(void);                  /* from idle or paused */
+void watch_timer_pause(void);
+void watch_timer_cancel(void);
+/* Idle: the set length. Paused or running: what is left. */
+int64_t watch_timer_remaining_ms(void);
+
+#define WATCH_ALARM_COUNT 4
+
+typedef struct {
+    uint8_t hour, minute; /* local time */
+    uint8_t days;         /* bit 0 = Sunday ... bit 6 = Saturday; 0 = ring once, then switch off */
+    bool enabled;
+} watch_alarm_t;
+
+watch_alarm_t watch_alarm_get(int index);
+void watch_alarm_set(int index, const watch_alarm_t *alarm); /* saved across reboots */
+
+/* A full-screen message over whatever is open, with vibration, until dismissed. Lights the screen. */
+void watch_alert_show(const char *icon, const char *title, const char *text);
+void watch_alert_dismiss(void);
+bool watch_alert_active(void);
+
+/* Used by the core itself. */
+void watch_alerts_init(void);
+void watch_alerts_poll(void);             /* rings what is due */
+int64_t watch_alerts_next_due_ms(void);   /* INT64_MAX when nothing is set */
+void watch_alerts_time_changed(void);
+
 /* ---- Look -------------------------------------------------------------- */
 
 #define WATCH_COLOR_BG lv_color_black() /* pure black: AMOLED pixels are off, and dark greys shimmer */

@@ -41,7 +41,9 @@ static int cmd_tz(int argc, char **argv)
 static int cmd_shot(int argc, char **argv)
 {
     board_lvgl_lock(0);
-    lv_draw_buf_t *snap = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
+    /* An alert covers the whole screen from the top layer, which is not part of the app's screen. */
+    lv_obj_t *shown = watch_alert_active() ? lv_layer_top() : lv_screen_active();
+    lv_draw_buf_t *snap = lv_snapshot_take(shown, LV_COLOR_FORMAT_RGB565);
     board_lvgl_unlock();
     if (!snap) {
         printf("#SHOT_FAILED\n");
@@ -161,6 +163,54 @@ static int cmd_info(int argc, char **argv)
     return 0;
 }
 
+static int cmd_timer(int argc, char **argv)
+{
+    board_lvgl_lock(0);
+    if (argc > 1) {
+        watch_timer_cancel();
+        watch_alert_dismiss();
+        if (strcmp(argv[1], "cancel")) {
+            watch_timer_set_length(atoi(argv[1]));
+            watch_timer_start();
+        }
+    }
+    printf("timer state %d, %lld ms left, alert %s\n", watch_timer_state(), (long long)watch_timer_remaining_ms(),
+           watch_alert_active() ? "showing" : "none");
+    board_lvgl_unlock();
+    return 0;
+}
+
+static int cmd_alarm(int argc, char **argv)
+{
+    board_lvgl_lock(0);
+    if (argc > 3) {
+        int index = atoi(argv[1]);
+        if (index >= 0 && index < WATCH_ALARM_COUNT) {
+            const watch_alarm_t alarm = {.hour = atoi(argv[2]) % 24, .minute = atoi(argv[3]) % 60, .days = 0x7F,
+                                         .enabled = argc < 5};
+            watch_alarm_set(index, &alarm);
+        }
+    }
+    for (int i = 0; i < WATCH_ALARM_COUNT; i++) {
+        watch_alarm_t a = watch_alarm_get(i);
+        printf("alarm %d: %02u:%02u days 0x%02x %s\n", i, a.hour, a.minute, a.days, a.enabled ? "on" : "off");
+    }
+    int64_t due = watch_alerts_next_due_ms();
+    printf("next due in %lld s\n", due == INT64_MAX ? -1LL : (long long)(due / 1000));
+    board_lvgl_unlock();
+    return 0;
+}
+
+static int cmd_vibrate(int argc, char **argv)
+{
+    int ms = argc > 1 ? atoi(argv[1]) : 500;
+    board_vibrate(true);
+    usleep(ms * 1000);
+    board_vibrate(false);
+    printf("vibrated for %d ms\n", ms);
+    return 0;
+}
+
 static int cmd_sleep(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 5;
@@ -189,6 +239,9 @@ void watch_console_start(void)
         {.command = "button", .help = "Simulate a button press: button boot|pwr", .func = cmd_button},
         {.command = "screen", .help = "screen [on|off|timeout <s>|brightness <10-255>]", .func = cmd_screen},
         {.command = "info", .help = "Battery, touch chip, buttons, I2C scan, memory", .func = cmd_info},
+        {.command = "timer", .help = "Show the countdown, start one or stop it: timer [<seconds>|cancel]", .func = cmd_timer},
+        {.command = "alarm", .help = "List alarms, or set one: alarm <0-3> <hh> <mm> [off]", .func = cmd_alarm},
+        {.command = "vibrate", .help = "Run the motor: vibrate [ms]", .func = cmd_vibrate},
         {.command = "sleep", .help = "Test processor sleep: sleep [seconds]", .func = cmd_sleep},
         {.command = "poweroff", .help = "Switch the watch off", .func = cmd_poweroff},
     };

@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "app_manager.c" "settings.c" "time_service.c" "power.c" "fonts.c" "console.c"
+    SRCS "app_manager.c" "settings.c" "time_service.c" "power.c" "alerts.c" "fonts.c" "console.c"
     INCLUDE_DIRS "include"
     REQUIRES board
     PRIV_REQUIRES nvs_flash console mbedtls esp_timer

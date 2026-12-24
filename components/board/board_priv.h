@@ -20,6 +20,8 @@
 #define BOARD_PIN_BTN_BOOT 0 /* low while pressed */
 #define BOARD_PIN_BTN_PWR 10 /* high while pressed */
 
+#define BOARD_PIN_MOTOR 18 /* high = on; powered from ALDO3 */
+
 #define BOARD_ADDR_PMU 0x34
 #define BOARD_ADDR_RTC 0x51
 #define BOARD_ADDR_TOUCH_FT 0x38

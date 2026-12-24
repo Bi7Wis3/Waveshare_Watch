@@ -16,6 +16,7 @@
 #define DEFAULT_TIMEOUT_S 15
 #define SLEEP_SETTLE_US 500000 /* dark this long before sleeping, so the last frame and logs are out */
 #define SLEEP_MAX_MS 60000
+#define SLEEP_MIN_MS 100
 
 static const char *TAG = "power";
 
@@ -108,6 +109,10 @@ void watch_power_button(board_button_t button)
         return;
     }
     lv_display_trigger_activity(NULL);
+    if (watch_alert_active()) {
+        watch_alert_dismiss();
+        return;
+    }
     const watch_app_t *app = app_manager_current();
     if (app && app->on_button && app->on_button(button)) {
         return;
@@ -160,7 +165,15 @@ static void sleep_if_idle(void)
             return;
         }
     }
+    /* Wake in time for the next alarm or the end of the countdown. */
+    int64_t due_ms = watch_alerts_next_due_ms();
+    if (due_ms < SLEEP_MIN_MS) {
+        return;
+    }
     uint32_t ms = forced ? s_forced_sleep_ms : SLEEP_MAX_MS;
+    if (due_ms < ms) {
+        ms = due_ms;
+    }
     s_forced_sleep_ms = 0;
 
     int64_t before = esp_timer_get_time();
@@ -191,6 +204,8 @@ static void tick_cb(lv_timer_t *timer)
         s_button_was_down[b] = down;
     }
 
+    watch_alerts_poll();
+
     uint32_t idle_ms = lv_display_get_inactive_time(NULL);
     if (s_screen_on) {
         if (s_timeout_s > 0 && idle_ms > (uint32_t)s_timeout_s * 1000) {
@@ -219,6 +234,7 @@ void watch_power_init(void)
         s_button_was_down[b] = board_button_pressed(b);
     }
     board_power_get_status(&s_status);
+    watch_alerts_init();
     lv_timer_create(tick_cb, TICK_MS, NULL);
     lv_timer_create(battery_cb, BATTERY_POLL_MS, NULL);
 }

@@ -3,6 +3,8 @@ idf_component_register(
          "clock/clock_app.c" "clock/face_digital.c" "clock/face_stack.c" "clock/face_analog.c"
          "launcher/launcher_app.c"
          "stopwatch/stopwatch_app.c"
+         "timer/timer_app.c"
+         "alarms/alarms_app.c"
          "settings/settings_app.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "clock"

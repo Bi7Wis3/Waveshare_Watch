@@ -52,6 +52,9 @@ typedef struct {
 esp_err_t board_power_get_status(board_power_status_t *status);
 void board_power_off(void);
 
+/* The vibration motor. */
+void board_vibrate(bool on);
+
 typedef enum {
     BOARD_WAKE_TIMER,  /* the time given to board_light_sleep() ran out */
     BOARD_WAKE_TOUCH,  /* a finger on the screen */

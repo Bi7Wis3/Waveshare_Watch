@@ -49,8 +49,11 @@ static esp_err_t add_device(uint8_t address, i2c_master_dev_handle_t *dev)
 #define PMU_REG_LDO_ONOFF 0x90 /* bit 0: ALDO1, bit 1: ALDO2 */
 #define PMU_REG_ALDO1_VOLT 0x92
 #define PMU_REG_ALDO2_VOLT 0x93
+#define PMU_REG_ALDO3_VOLT 0x94
 #define PMU_REG_BAT_PERCENT 0xA4
 #define PMU_LDO_3V3 0x1C /* 0.5 V + 28 x 0.1 V */
+#define PMU_LDO_3V0 0x19
+#define PMU_LDO_ALDO3 0x04
 
 static esp_err_t pmu_init(void)
 {
@@ -100,6 +103,23 @@ void board_power_off(void)
     uint8_t cfg = 0;
     if (reg_read(s_pmu, PMU_REG_COMMON_CFG, &cfg, 1) == ESP_OK) {
         reg_write(s_pmu, PMU_REG_COMMON_CFG, cfg | 0x01);
+    }
+}
+
+/* The motor's supply rail is only switched on while it runs. */
+void board_vibrate(bool on)
+{
+    uint8_t ldo = 0;
+    if (reg_read(s_pmu, PMU_REG_LDO_ONOFF, &ldo, 1) != ESP_OK) {
+        return;
+    }
+    if (on) {
+        reg_write(s_pmu, PMU_REG_ALDO3_VOLT, PMU_LDO_3V0);
+        reg_write(s_pmu, PMU_REG_LDO_ONOFF, ldo | PMU_LDO_ALDO3);
+        gpio_set_level(BOARD_PIN_MOTOR, 1);
+    } else {
+        gpio_set_level(BOARD_PIN_MOTOR, 0);
+        reg_write(s_pmu, PMU_REG_LDO_ONOFF, ldo & ~PMU_LDO_ALDO3);
     }
 }
 
@@ -227,5 +247,12 @@ esp_err_t board_init(void)
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
     };
-    return gpio_config(&btn_cfg);
+    ESP_RETURN_ON_ERROR(gpio_config(&btn_cfg), TAG, "buttons");
+
+    const gpio_config_t motor_cfg = {
+        .pin_bit_mask = 1ULL << BOARD_PIN_MOTOR,
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    gpio_set_level(BOARD_PIN_MOTOR, 0);
+    return gpio_config(&motor_cfg);
 }

@@ -38,12 +38,14 @@ void time_service_set(time_t utc)
     if (board_rtc_set(&t) != ESP_OK) {
         ESP_LOGE(TAG, "could not write the clock chip");
     }
+    watch_alerts_time_changed();
 }
 
 void time_service_set_tz(const char *posix_tz)
 {
     apply_tz(posix_tz);
     settings_set_str("tz", posix_tz);
+    watch_alerts_time_changed();
 }
 
 void time_service_init(void)
