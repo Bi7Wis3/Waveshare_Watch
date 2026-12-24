@@ -11,6 +11,7 @@ extern const watch_app_t steps_app;
 extern const watch_app_t sensors_app;
 extern const watch_app_t sysinfo_app;
 extern const watch_app_t recorder_app;
+extern const watch_app_t audio_app;
 extern const watch_app_t settings_app;
 
 /* To add an app: write it in its own folder, list its source in CMakeLists.txt and register it here. */
@@ -24,6 +25,7 @@ void apps_register_all(void)
     app_manager_register(&steps_app);
     app_manager_register(&wifi_app);
     app_manager_register(&recorder_app);
+    app_manager_register(&audio_app);
     app_manager_register(&sensors_app);
     app_manager_register(&sysinfo_app);
     app_manager_register(&settings_app);

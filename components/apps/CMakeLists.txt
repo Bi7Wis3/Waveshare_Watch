@@ -10,8 +10,9 @@ idf_component_register(
          "sensors/sensors_app.c"
          "sysinfo/sysinfo_app.c"
          "recorder/recorder_app.c"
+         "audio/audio_app.c"
          "settings/settings_app.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "clock"
     REQUIRES watch_core
-    PRIV_REQUIRES esp_timer esp_app_format app_update esp_hw_support spi_flash)
+    PRIV_REQUIRES esp_timer esp_app_format app_update esp_hw_support spi_flash espressif__esp-dsp)

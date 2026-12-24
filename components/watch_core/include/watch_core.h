@@ -102,6 +102,23 @@ int watch_recorder_level(void); /* 0..100 recent peak */
 const char *watch_recorder_last_file(void);
 int watch_recorder_cleanup(void); /* delete header-only/empty WAVs; returns how many removed */
 
+#define WATCH_REC_NAME_MAX 40
+int watch_recordings_list(char names[][WATCH_REC_NAME_MAX], int max); /* names only; newest first */
+esp_err_t watch_recording_delete(const char *name);                  /* bare name, no path */
+esp_err_t watch_recording_rename(const char *oldname, const char *newname);
+
+/* ---- WAV playback ------------------------------------------------------ */
+
+typedef enum { WATCH_PLAY_IDLE, WATCH_PLAY_PLAYING } watch_play_state_t;
+
+esp_err_t watch_player_play(const char *path); /* full path, e.g. /sdcard/REC_1224_230507.wav */
+void watch_player_stop(void);
+watch_play_state_t watch_player_state(void);
+uint32_t watch_player_elapsed_ms(void);
+uint32_t watch_player_total_ms(void);
+int watch_player_level(void); /* 0..100 recent peak, for a VU meter */
+const char *watch_player_now(void); /* path currently playing, or NULL */
+
 /* ---- Wi-Fi and network time -------------------------------------------- */
 
 typedef enum {

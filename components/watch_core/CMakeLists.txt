@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "app_manager.c" "settings.c" "time_service.c" "power.c" "alerts.c" "wifi_service.c" "steps.c" "recorder.c" "fonts.c" "console.c"
+    SRCS "app_manager.c" "settings.c" "time_service.c" "power.c" "alerts.c" "wifi_service.c" "steps.c" "recorder.c" "player.c" "fonts.c" "console.c"
     INCLUDE_DIRS "include"
     REQUIRES board
     PRIV_REQUIRES nvs_flash console mbedtls esp_timer esp_wifi esp_event esp_netif lwip

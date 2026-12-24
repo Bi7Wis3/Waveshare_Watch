@@ -216,6 +216,37 @@ static int cmd_rec(int argc, char **argv)
     return 0;
 }
 
+static int cmd_play(int argc, char **argv)
+{
+    if (argc > 1 && !strcmp(argv[1], "stop")) {
+        watch_player_stop();
+    } else if (argc > 1) {
+        char path[300];
+        if (argv[1][0] == '/') {
+            snprintf(path, sizeof(path), "%s", argv[1]);
+        } else {
+            snprintf(path, sizeof(path), "%s/%s", BOARD_SD_MOUNT, argv[1]);
+        }
+        if (watch_player_play(path) != ESP_OK) {
+            printf("play failed\n");
+            return 1;
+        }
+    } else if (watch_player_state() == WATCH_PLAY_IDLE) {
+        /* No argument and nothing playing: play the most recent recording. */
+        char names[1][WATCH_REC_NAME_MAX];
+        if (watch_recordings_list(names, 1) < 1) {
+            printf("no recordings\n");
+            return 1;
+        }
+        char path[300];
+        snprintf(path, sizeof(path), "%s/%s", BOARD_SD_MOUNT, names[0]);
+        watch_player_play(path);
+    } /* else: already playing, just report status below */
+    printf("player %s, %u/%u ms, level %d\n", watch_player_state() == WATCH_PLAY_PLAYING ? "playing" : "idle",
+           (unsigned)watch_player_elapsed_ms(), (unsigned)watch_player_total_ms(), watch_player_level());
+    return 0;
+}
+
 static int cmd_sd(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "unmount")) {
@@ -348,6 +379,7 @@ void watch_console_start(void)
         {.command = "timer", .help = "Show the countdown, start one or stop it: timer [<seconds>|cancel]", .func = cmd_timer},
         {.command = "alarm", .help = "List alarms, or set one: alarm <0-3> <hh> <mm> [off]", .func = cmd_alarm},
         {.command = "rec", .help = "Voice recorder: rec start | rec stop", .func = cmd_rec},
+        {.command = "play", .help = "Play a WAV: play [file|stop]; no arg plays the latest recording", .func = cmd_play},
         {.command = "sd", .help = "SD card: sd | sd clean | sd unmount", .func = cmd_sd},
         {.command = "mic", .help = "Capture a short mic burst and print raw sample range (diagnostic)", .func = cmd_mic},
         {.command = "imu", .help = "Motion sensor: accel, gyro, temperature, steps", .func = cmd_imu},

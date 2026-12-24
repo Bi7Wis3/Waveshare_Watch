@@ -3,7 +3,7 @@
 #include "esp_app_desc.h"
 #include "watch_core.h"
 
-static const int s_timeouts[] = {10, 15, 30, 60};
+static const int s_timeouts[] = {10, 15, 30, 60, 120, 300, 0}; /* 0 = never turn off */
 #define TIMEOUT_COUNT ((int)(sizeof(s_timeouts) / sizeof(s_timeouts[0])))
 
 static lv_obj_t *s_timeout_label;
@@ -18,7 +18,14 @@ static void brightness_cb(lv_event_t *e)
 
 static void show_timeout(void)
 {
-    lv_label_set_text_fmt(s_timeout_label, "Screen off after %d s", watch_screen_timeout_get());
+    int s = watch_screen_timeout_get();
+    if (s <= 0) {
+        lv_label_set_text(s_timeout_label, "Screen stays on");
+    } else if (s % 60 == 0) {
+        lv_label_set_text_fmt(s_timeout_label, "Screen off after %d min", s / 60);
+    } else {
+        lv_label_set_text_fmt(s_timeout_label, "Screen off after %d s", s);
+    }
 }
 
 static void timeout_cb(lv_event_t *e)

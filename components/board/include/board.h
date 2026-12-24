@@ -90,6 +90,13 @@ esp_err_t board_audio_mic_read(void *buffer, size_t bytes);
 void board_audio_mic_stop(void);
 void board_audio_mic_select(uint8_t mic_mask); /* ES7210_SEL_MICn bits; takes effect on next mic_start */
 
+/* Speaker playback through the ES8311 DAC. Shares the I2S clock pins with the mic, so only one may be
+ * open at a time; starting the speaker stops the mic. board_audio_spk_start enables the amplifier. */
+esp_err_t board_audio_spk_start(uint32_t sample_rate, uint8_t channels);
+esp_err_t board_audio_spk_write(const void *buffer, size_t bytes);
+void board_audio_spk_set_volume(int percent);
+void board_audio_spk_stop(void);
+
 /* ---- microSD card (FAT at /sdcard) ------------------------------------- */
 
 #define BOARD_SD_MOUNT "/sdcard"

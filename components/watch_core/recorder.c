@@ -138,6 +138,63 @@ static void record_task(void *arg)
     vTaskDelete(NULL);
 }
 
+/* Fill names[] with up to max WAV file names found on the card (without the /sdcard prefix).
+ * Returns the count. Sorted newest-first by name, which for REC_MMDD_HHMMSS files is chronological. */
+int watch_recordings_list(char names[][WATCH_REC_NAME_MAX], int max)
+{
+    if (max <= 0 || board_sd_mount() != ESP_OK) {
+        return 0;
+    }
+    DIR *dir = opendir(BOARD_SD_MOUNT);
+    if (!dir) {
+        return 0;
+    }
+    int count = 0;
+    struct dirent *ent;
+    while ((ent = readdir(dir)) != NULL && count < max) {
+        const char *name = ent->d_name;
+        size_t len = strlen(name);
+        if (len < 5 || len >= WATCH_REC_NAME_MAX || strcasecmp(name + len - 4, ".wav") != 0) {
+            continue;
+        }
+        strcpy(names[count++], name);
+    }
+    closedir(dir);
+    /* Simple insertion sort, descending (newest first). */
+    for (int i = 1; i < count; i++) {
+        char key[WATCH_REC_NAME_MAX];
+        strcpy(key, names[i]);
+        int j = i - 1;
+        while (j >= 0 && strcmp(names[j], key) < 0) {
+            strcpy(names[j + 1], names[j]);
+            j--;
+        }
+        strcpy(names[j + 1], key);
+    }
+    return count;
+}
+
+esp_err_t watch_recording_delete(const char *name)
+{
+    if (!name || !name[0] || strchr(name, '/')) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    char path[300];
+    snprintf(path, sizeof(path), "%s/%s", BOARD_SD_MOUNT, name);
+    return remove(path) == 0 ? ESP_OK : ESP_FAIL;
+}
+
+esp_err_t watch_recording_rename(const char *oldname, const char *newname)
+{
+    if (!oldname || !newname || !oldname[0] || !newname[0] || strchr(oldname, '/') || strchr(newname, '/')) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    char a[300], b[300];
+    snprintf(a, sizeof(a), "%s/%s", BOARD_SD_MOUNT, oldname);
+    snprintf(b, sizeof(b), "%s/%s", BOARD_SD_MOUNT, newname);
+    return rename(a, b) == 0 ? ESP_OK : ESP_FAIL;
+}
+
 /* Remove left-over WAV files on the card that hold no audio (header-only, <= 44 bytes, or empty). */
 int watch_recorder_cleanup(void)
 {
