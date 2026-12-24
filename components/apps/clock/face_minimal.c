@@ -28,7 +28,8 @@ static void create(lv_obj_t *parent)
 static void update(const struct tm *now, const board_power_status_t *power)
 {
     (void)power;
-    lv_arc_set_value(s_arc, now->tm_min == 0 ? 60 : now->tm_min);
+    /* The ring sweeps once a minute, a mark per second, so it visibly ticks. */
+    lv_arc_set_value(s_arc, now->tm_sec);
     lv_label_set_text_fmt(s_time, "%02d:%02d", now->tm_hour, now->tm_min);
     char text[16];
     strftime(text, sizeof(text), "%A", now);

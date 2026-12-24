@@ -58,6 +58,8 @@ static void timer_cb(lv_timer_t *timer)
     refresh(false);
 }
 
+static void long_press_cb(lv_event_t *e);
+
 static void show_face(int index)
 {
     if (s_face_root) {
@@ -69,6 +71,9 @@ static void show_face(int index)
     lv_obj_remove_style_all(s_face_root);
     lv_obj_set_size(s_face_root, lv_pct(100), lv_pct(100));
     lv_obj_remove_flag(s_face_root, LV_OBJ_FLAG_SCROLLABLE);
+    /* The face fills the screen and is what the finger presses, so the long-press lives here, not on the
+       screen (LONG_PRESSED does not bubble up to the screen behind it). */
+    lv_obj_add_event_cb(s_face_root, long_press_cb, LV_EVENT_LONG_PRESSED, NULL);
     s_faces[s_face]->create(s_face_root);
     refresh(true);
 }
@@ -142,8 +147,7 @@ static void create(lv_obj_t *screen)
     s_face_root = NULL;
     s_picker = NULL;
     int saved = settings_get_int("face", 0);
-    show_face(saved >= 0 && saved < FACE_COUNT ? saved : 0);
-    lv_obj_add_event_cb(screen, long_press_cb, LV_EVENT_LONG_PRESSED, NULL);
+    show_face(saved >= 0 && saved < FACE_COUNT ? saved : 0); /* registers the long-press on the face */
     s_timer = lv_timer_create(timer_cb, 100, NULL);
 }
 
