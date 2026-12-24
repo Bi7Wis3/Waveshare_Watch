@@ -201,6 +201,24 @@ static int cmd_alarm(int argc, char **argv)
     return 0;
 }
 
+static int cmd_sd(int argc, char **argv)
+{
+    if (argc > 1 && !strcmp(argv[1], "unmount")) {
+        board_sd_unmount();
+    } else if (board_sd_mount() != ESP_OK) {
+        printf("no card (mount failed)\n");
+        return 1;
+    }
+    if (board_sd_mounted()) {
+        uint64_t total = 0, freeb = 0;
+        board_sd_info(&total, &freeb);
+        printf("card mounted at /sdcard: %lluMB total, %lluMB free\n", total >> 20, freeb >> 20);
+    } else {
+        printf("card not mounted\n");
+    }
+    return 0;
+}
+
 static int cmd_imu(int argc, char **argv)
 {
     board_imu_data_t d = {0};
@@ -281,6 +299,7 @@ void watch_console_start(void)
         {.command = "info", .help = "Battery, touch chip, buttons, I2C scan, memory", .func = cmd_info},
         {.command = "timer", .help = "Show the countdown, start one or stop it: timer [<seconds>|cancel]", .func = cmd_timer},
         {.command = "alarm", .help = "List alarms, or set one: alarm <0-3> <hh> <mm> [off]", .func = cmd_alarm},
+        {.command = "sd", .help = "Mount the SD card and show its size; sd unmount", .func = cmd_sd},
         {.command = "imu", .help = "Motion sensor: accel, gyro, temperature, steps", .func = cmd_imu},
         {.command = "wifi", .help = "wifi [set <ssid> [pass]|on|off|scan]; no args shows status", .func = cmd_wifi},
         {.command = "vibrate", .help = "Run the motor: vibrate [ms]", .func = cmd_vibrate},

@@ -20,6 +20,12 @@
 #define BOARD_PIN_BTN_BOOT 0 /* low while pressed */
 #define BOARD_PIN_BTN_PWR 10 /* high while pressed */
 
+#define BOARD_PIN_SD_CMD 1
+#define BOARD_PIN_SD_CLK 2
+#define BOARD_PIN_SD_D0 3
+#define BOARD_PIN_SD_D3 17
+#define BOARD_SD_MOUNT "/sdcard"
+
 #define BOARD_PIN_MOTOR 18 /* high = on; powered from ALDO3 */
 
 #define BOARD_ADDR_PMU 0x34

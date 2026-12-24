@@ -5,19 +5,28 @@ that later grows into a private app store.
 
 ## What works
 
-- Clock as the home screen with three watch faces (Digital, Stack, Analog); swipe left or right to change.
-- App list (swipe up on the clock, or the lower button), Stopwatch with laps, Settings.
-- Time kept by the clock chip across reboots and power-off; time zone Europe/Amsterdam by default.
-- Battery level and charging state, brightness, screen off after a timeout, wake by touch or button.
-- USB console for setting the time, screenshots and diagnostics.
+- **Clock** home screen with five faces (Digital, Minimal, Stack, Analog, Words); swipe left/right to change,
+  or long-press for a face picker. The chosen face is remembered.
+- **Apps:** Stopwatch (laps), Timer (countdown), Alarms (four, with repeat days), Steps, Wi-Fi, Sensors & I/O,
+  Hardware info, Settings. Open the list by swiping up on the clock or pressing the lower button.
+- **Timer and alarms** keep running whatever app is open or while asleep; when one fires it shows a full-screen
+  alert and buzzes the vibration motor until dismissed.
+- **Time** kept by the clock chip across reboots and power-off, and set over the network (SNTP) when Wi-Fi is on.
+  Time zone is picked in Settings (Amsterdam by default).
+- **Wi-Fi** station: scan, pick a network, type the password on-screen; a live status panel (SSID, IP, signal).
+- **Steps** counted by the motion sensor's hardware pedometer; a daily total that rolls over at midnight.
+- **Power:** battery level and charging, brightness, screen off after a timeout, and the processor sleeps while
+  the screen is dark on battery (wakes on touch, button or in time for the next alarm). Stays awake on USB.
+- **USB console** for setting the time, screenshots and diagnostics.
 
 ## Using the watch
 
 | Action | Result |
 |---|---|
 | Swipe left / right on the clock | Next / previous watch face |
+| Long press on the clock | Pick a watch face |
 | Swipe up on the clock, or lower button | App list |
-| Swipe right in an app, or any button | Back to the clock |
+| Swipe right in an app, or any button | Back to the clock (sub-screens step back first) |
 | Power button on the clock | Screen off |
 | Touch or any button while dark | Screen on |
 
@@ -54,8 +63,8 @@ To go back to Waveshare's firmware, write the backup:
 |---|---|
 | `main/` | Boot order |
 | `components/board/` | Everything that knows a pin or a chip: display, touch, power chip, clock chip, buttons |
-| `components/watch_core/` | App manager, settings, time, screen and buttons, fonts, USB console |
-| `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `stopwatch/`, `settings/` |
+| `components/watch_core/` | App manager, settings, time, screen/buttons/sleep, steps, Wi-Fi, timer & alarms, fonts, USB console |
+| `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `stopwatch/`, `timer/`, `alarms/`, `steps/`, `wifi/`, `sensors/`, `sysinfo/`, `settings/` |
 | `tools/` | `env.sh` (build environment), `watch.py` (talk to the watch over USB) |
 | `docs/hardware.md` | Pin map, chips and known traps |
 | `backups/` | Factory firmware images (not in git) |

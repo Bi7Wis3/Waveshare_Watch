@@ -83,6 +83,13 @@ uint32_t board_imu_steps(void);
 esp_err_t board_rtc_get(struct tm *utc, bool *valid);
 esp_err_t board_rtc_set(const struct tm *utc);
 
+/* ---- microSD card (FAT at /sdcard) ------------------------------------- */
+
+esp_err_t board_sd_mount(void);
+void board_sd_unmount(void);
+bool board_sd_mounted(void);
+esp_err_t board_sd_info(uint64_t *total_bytes, uint64_t *free_bytes);
+
 /* Addresses that answer on the I2C bus, for diagnostics. Returns the count. */
 int board_i2c_scan(uint8_t *addresses, int max);
 const char *board_touch_name(void);
