@@ -18,6 +18,8 @@ typedef struct {
 extern const clock_face_t face_digital;
 extern const clock_face_t face_stack;
 extern const clock_face_t face_analog;
+extern const clock_face_t face_minimal;
+extern const clock_face_t face_words;
 
 /* "Thu 24 Dec" */
 void clock_format_date(char *out, size_t len, const struct tm *now);

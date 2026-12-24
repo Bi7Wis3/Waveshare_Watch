@@ -2,11 +2,13 @@
 #include <stdio.h>
 #include "clock_face.h"
 
-static const clock_face_t *const s_faces[] = {&face_digital, &face_stack, &face_analog};
+static const clock_face_t *const s_faces[] = {&face_digital, &face_minimal, &face_stack,
+                                              &face_analog,  &face_words};
 #define FACE_COUNT ((int)(sizeof(s_faces) / sizeof(s_faces[0])))
 
 static lv_obj_t *s_screen;
 static lv_obj_t *s_face_root;
+static lv_obj_t *s_picker;
 static lv_timer_t *s_timer;
 static int s_face;
 static time_t s_shown;
@@ -71,12 +73,77 @@ static void show_face(int index)
     refresh(true);
 }
 
+static void set_face(int index)
+{
+    show_face(index);
+    settings_set_int("face", index);
+}
+
+static void close_picker(void)
+{
+    if (s_picker) {
+        lv_obj_delete(s_picker);
+        s_picker = NULL;
+    }
+}
+
+static void pick_cb(lv_event_t *e)
+{
+    set_face((int)(intptr_t)lv_event_get_user_data(e));
+    close_picker();
+}
+
+/* A long press on the face opens a gallery of faces; tap one to switch to it. */
+static void open_picker(void)
+{
+    if (s_picker) {
+        return;
+    }
+    s_picker = lv_obj_create(s_screen);
+    lv_obj_remove_style_all(s_picker);
+    lv_obj_set_size(s_picker, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_bg_color(s_picker, WATCH_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(s_picker, LV_OPA_COVER, 0);
+    lv_obj_set_flex_flow(s_picker, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(s_picker, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_top(s_picker, WATCH_SAFE_PAD_Y - 14, 0);
+    lv_obj_set_style_pad_bottom(s_picker, WATCH_SAFE_PAD_Y, 0);
+    lv_obj_set_style_pad_row(s_picker, 12, 0);
+    lv_obj_set_scroll_dir(s_picker, LV_DIR_VER);
+
+    lv_obj_t *title = lv_label_create(s_picker);
+    lv_label_set_text(title, "Watch face");
+    lv_obj_set_style_text_font(title, watch_font(28), 0);
+    lv_obj_set_style_text_color(title, WATCH_COLOR_DIM, 0);
+
+    for (int i = 0; i < FACE_COUNT; i++) {
+        lv_obj_t *row = lv_button_create(s_picker);
+        lv_obj_set_size(row, BOARD_LCD_H_RES - 2 * WATCH_SAFE_PAD_X, 76);
+        lv_obj_set_style_radius(row, 38, 0);
+        lv_obj_set_style_bg_color(row, i == s_face ? WATCH_COLOR_ACCENT : WATCH_COLOR_SURFACE, 0);
+        lv_obj_set_style_shadow_width(row, 0, 0);
+        lv_obj_add_event_cb(row, pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_t *name = lv_label_create(row);
+        lv_label_set_text(name, s_faces[i]->name);
+        lv_obj_set_style_text_font(name, watch_font(28), 0);
+        lv_obj_set_style_text_color(name, i == s_face ? lv_color_black() : WATCH_COLOR_TEXT, 0);
+        lv_obj_center(name);
+    }
+}
+
+static void long_press_cb(lv_event_t *e)
+{
+    open_picker();
+}
+
 static void create(lv_obj_t *screen)
 {
     s_screen = screen;
     s_face_root = NULL;
+    s_picker = NULL;
     int saved = settings_get_int("face", 0);
     show_face(saved >= 0 && saved < FACE_COUNT ? saved : 0);
+    lv_obj_add_event_cb(screen, long_press_cb, LV_EVENT_LONG_PRESSED, NULL);
     s_timer = lv_timer_create(timer_cb, 100, NULL);
 }
 
@@ -86,6 +153,7 @@ static void destroy(void)
     s_faces[s_face]->destroy();
     s_timer = NULL;
     s_face_root = NULL;
+    s_picker = NULL; /* a child of the screen; deleted with it */
     s_screen = NULL;
 }
 
@@ -102,12 +170,19 @@ static void resume(void)
 
 static bool on_gesture(lv_dir_t dir)
 {
+    if (s_picker) {
+        /* While the gallery is open, a swipe right (or up) closes it instead of changing the face. */
+        if (dir == LV_DIR_RIGHT || dir == LV_DIR_TOP) {
+            close_picker();
+            return true;
+        }
+        return true; /* swallow swipes so they do not fall through to the face underneath */
+    }
     if (dir != LV_DIR_LEFT && dir != LV_DIR_RIGHT) {
         return false;
     }
     int step = dir == LV_DIR_LEFT ? 1 : FACE_COUNT - 1;
-    show_face((s_face + step) % FACE_COUNT);
-    settings_set_int("face", s_face);
+    set_face((s_face + step) % FACE_COUNT);
     return true;
 }
 
