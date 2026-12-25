@@ -210,7 +210,7 @@ static int cmd_mem(int argc, char **argv)
         }
         /* The share of one core since the last "mem"; the first call counts from boot. */
         const float cpu = span ? 100.0f * (tasks[i].ulRunTimeCounter - before) / span : 0;
-        const int core = tasks[i].xCoreID;
+        const BaseType_t core = xTaskGetCoreID(tasks[i].xHandle);
         printf("%-16s %4u %5s %10u %6.1f%s\n", tasks[i].pcTaskName, (unsigned)tasks[i].uxCurrentPriority,
                core == 0 ? "0" : core == 1 ? "1" : "any", (unsigned)tasks[i].usStackHighWaterMark, cpu,
                tasks[i].usStackHighWaterMark < 512 ? "  LOW STACK" : "");
