@@ -375,6 +375,18 @@ static int cmd_wifi(int argc, char **argv)
     return 0;
 }
 
+static int cmd_bt(int argc, char **argv)
+{
+    if (argc >= 2 && !strcmp(argv[1], "on")) {
+        watch_bt_set_enabled(true);
+    } else if (argc >= 2 && !strcmp(argv[1], "off")) {
+        watch_bt_set_enabled(false);
+    }
+    printf("bluetooth %s, %s\n", watch_bt_is_enabled() ? "on" : "off",
+           watch_bt_is_connected() ? "connected" : "not connected");
+    return 0;
+}
+
 static int cmd_vibrate(int argc, char **argv)
 {
     int ms = argc > 1 ? atoi(argv[1]) : 500;
@@ -423,6 +435,7 @@ void watch_console_start(void)
         {.command = "mic", .help = "Capture a short mic burst and print raw sample range (diagnostic)", .func = cmd_mic},
         {.command = "imu", .help = "Motion sensor: accel, gyro, temperature, steps", .func = cmd_imu},
         {.command = "wifi", .help = "wifi [set <ssid> [pass]|on|off|scan]; no args shows status", .func = cmd_wifi},
+        {.command = "bt", .help = "Bluetooth: bt [on|off]; no args shows status", .func = cmd_bt},
         {.command = "vibrate", .help = "Run the motor: vibrate [ms]", .func = cmd_vibrate},
         {.command = "sleep", .help = "Test processor sleep: sleep [seconds]", .func = cmd_sleep},
         {.command = "poweroff", .help = "Switch the watch off", .func = cmd_poweroff},

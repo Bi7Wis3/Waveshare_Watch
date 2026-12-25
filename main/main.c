@@ -25,6 +25,7 @@ void app_main(void)
     board_lvgl_unlock();
 
     watch_wifi_init();
+    watch_bt_init();
 
     /* Let the first frame reach the panel before it lights up. */
     vTaskDelay(pdMS_TO_TICKS(150));

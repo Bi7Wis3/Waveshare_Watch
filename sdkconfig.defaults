@@ -33,3 +33,23 @@ CONFIG_LV_USE_SYSMON=n
 CONFIG_FATFS_ALLOC_PREFER_EXTRAM=n
 # Long filenames on the SD card (default is 8.3 only, which rejects names like REC_1224_225837.wav).
 CONFIG_FATFS_LFN_HEAP=y
+
+# Bluetooth Low Energy with the NimBLE host: the watch is only a peripheral, for one phone or computer.
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
+CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+# Host buffers go to PSRAM: internal RAM is scarce.
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+# No pairing or bonding: the battery and time services do not need it.
+CONFIG_BT_NIMBLE_SECURITY_ENABLE=n
+# bt_service.c restarts advertising itself, so the stack must not do it as well.
+CONFIG_BT_NIMBLE_ENABLE_CONN_REATTEMPT=n
+# The host logs every step at the info level.
+CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
+# The controller keeps its state in internal RAM: room for one link plus advertising, and no scan cache.
+CONFIG_BT_CTRL_BLE_MAX_ACT=2
+CONFIG_BT_CTRL_BLE_SCAN_DUPL=n
+# Wi-Fi and Bluetooth share one antenna and take turns.
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y

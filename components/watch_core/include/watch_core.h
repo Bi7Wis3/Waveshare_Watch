@@ -159,6 +159,16 @@ void watch_wifi_get_status(watch_wifi_status_t *out);
 /* Blocks for a second or two while it scans; returns the number written, strongest first is not guaranteed. */
 int watch_wifi_scan(watch_wifi_ap_t *out, int max);
 
+/* ---- Bluetooth --------------------------------------------------------- */
+
+/* Bluetooth Low Energy: connectable as "esp-watch", with the battery level and the clock (which a phone or
+   computer can set). Switching takes a moment and happens in the background. */
+void watch_bt_init(void);                 /* call at boot; switches the radio on if it was on when last saved */
+void watch_bt_set_enabled(bool enable);   /* saved across reboots */
+bool watch_bt_is_enabled(void);           /* what the user wants; false again if the radio could not start */
+bool watch_bt_is_connected(void);         /* a phone or computer is connected right now */
+bool watch_bt_radio_busy(void);           /* on, or still switching: the processor must not sleep */
+
 /* ---- Power, screen and buttons ----------------------------------------- */
 
 void watch_power_init(void);

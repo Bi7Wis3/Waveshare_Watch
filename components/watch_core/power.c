@@ -157,6 +157,9 @@ static void sleep_if_idle(void)
     if (s_screen_on || (s_status.usb_power && !forced)) {
         return;
     }
+    if (watch_bt_radio_busy() && !forced) {
+        return; /* sleep would break the Bluetooth link */
+    }
     if (esp_timer_get_time() - s_dark_since_us < SLEEP_SETTLE_US) {
         return;
     }
