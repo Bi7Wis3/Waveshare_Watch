@@ -54,7 +54,7 @@ that later grows into a private app store.
 - **Power:** battery level and charging, brightness, screen off after a timeout, and the processor sleeps while
   the screen is dark on battery (wakes on touch, button or in time for the next alarm). Stays awake on USB.
 - **Bluetooth** (Low Energy), switched on and off in the quick settings or on its own page; off by default.
-  The watch shows up as "esp-watch" in a phone's or computer's Bluetooth settings and pairs without a code;
+  The watch shows up as "Wave-Watch" in a phone's or computer's Bluetooth settings and pairs without a code;
   the pairing is remembered, and the Bluetooth page can forget it. To the phone it is a small media remote
   (play/pause, next, previous, volume: `watch_bt_media_key()`, console `bt key play`), which is also what
   makes phones list it. It offers the standard battery and current-time services too. While Bluetooth is on

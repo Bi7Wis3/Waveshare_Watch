@@ -20,13 +20,14 @@
 #include "nimble/nimble_port_freertos.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
+#include "bt_link.h"
 #include "watch_core.h"
 
 static const char *TAG = "bt";
 
 void ble_store_config_init(void); /* the stack's store for pairing keys; it has no header */
 
-#define DEVICE_NAME "esp-watch"
+#define DEVICE_NAME "Wave-Watch"
 #define APPEARANCE_WATCH 0x00C0
 #define APPEARANCE_HID 0x03C0 /* a phone's own Bluetooth settings list input devices, and little else */
 #define UUID_HID_SERVICE 0x1812
@@ -61,6 +62,27 @@ static SemaphoreHandle_t s_synced; /* given when the host and the radio have fou
 static struct ble_npl_callout s_battery_timer;
 static uint16_t s_battery_handle;
 static uint16_t s_media_handle;
+static uint16_t s_serial_tx_handle;
+static volatile bool s_serial_listening; /* the phone asked for what the watch sends on the serial service */
+
+/* The Nordic serial service: text both ways. The phone writes to RX and is notified on TX. */
+static const ble_uuid128_t UUID_SERIAL_SERVICE =
+    BLE_UUID128_INIT(0x9e, 0xca, 0xdc, 0x24, 0x0e, 0xe5, 0xa9, 0xe0, 0x93, 0xf3, 0xa3, 0xb5, 0x01, 0x00, 0x40, 0x6e);
+static const ble_uuid128_t UUID_SERIAL_RX =
+    BLE_UUID128_INIT(0x9e, 0xca, 0xdc, 0x24, 0x0e, 0xe5, 0xa9, 0xe0, 0x93, 0xf3, 0xa3, 0xb5, 0x02, 0x00, 0x40, 0x6e);
+static const ble_uuid128_t UUID_SERIAL_TX =
+    BLE_UUID128_INIT(0x9e, 0xca, 0xdc, 0x24, 0x0e, 0xe5, 0xa9, 0xe0, 0x93, 0xf3, 0xa3, 0xb5, 0x03, 0x00, 0x40, 0x6e);
+
+static int on_serial(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
+{
+    if (ctxt->op != BLE_GATT_ACCESS_OP_WRITE_CHR) {
+        return 0; /* TX is only ever notified */
+    }
+    for (const struct os_mbuf *om = ctxt->om; om; om = SLIST_NEXT(om, om_next)) {
+        phone_link_rx(om->om_data, om->om_len);
+    }
+    return 0;
+}
 static volatile uint16_t s_conn = BLE_HS_CONN_HANDLE_NONE;
 
 /* ---- Services ---------------------------------------------------------- */
@@ -166,6 +188,24 @@ static int on_hid(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctx
 }
 
 static const struct ble_gatt_svc_def s_services[] = {
+    {
+        .type = BLE_GATT_SVC_TYPE_PRIMARY,
+        .uuid = &UUID_SERIAL_SERVICE.u,
+        .characteristics = (struct ble_gatt_chr_def[]){
+            {
+                .uuid = &UUID_SERIAL_RX.u,
+                .access_cb = on_serial,
+                .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP,
+            },
+            {
+                .uuid = &UUID_SERIAL_TX.u,
+                .access_cb = on_serial,
+                .flags = BLE_GATT_CHR_F_NOTIFY,
+                .val_handle = &s_serial_tx_handle,
+            },
+            {0},
+        },
+    },
     {
         .type = BLE_GATT_SVC_TYPE_PRIMARY,
         .uuid = BLE_UUID16_DECLARE(UUID_HID_SERVICE),
@@ -297,6 +337,15 @@ static void advertise(void)
         rc = ble_gap_adv_set_fields(&fields);
     }
     if (rc == 0) {
+        /* A phone that asks for more also learns of the serial service; it does not fit the first packet. */
+        const struct ble_hs_adv_fields more = {
+            .uuids128 = &UUID_SERIAL_SERVICE,
+            .num_uuids128 = 1,
+            .uuids128_is_complete = 1,
+        };
+        rc = ble_gap_adv_rsp_set_fields(&more);
+    }
+    if (rc == 0) {
         rc = ble_gap_adv_start(addr_type, NULL, BLE_HS_FOREVER, &params, on_gap_event, NULL);
     }
     if (rc != 0 && rc != BLE_HS_EALREADY) {
@@ -321,8 +370,21 @@ static int on_gap_event(struct ble_gap_event *event, void *arg)
         ESP_LOGI(TAG, "disconnected (%d)", event->disconnect.reason);
         s_connected = false;
         s_conn = BLE_HS_CONN_HANDLE_NONE;
+        if (s_serial_listening) {
+            s_serial_listening = false;
+            phone_link_ready(false);
+        }
         ble_npl_callout_stop(&s_battery_timer);
         advertise();
+        break;
+    case BLE_GAP_EVENT_SUBSCRIBE:
+        if (event->subscribe.attr_handle == s_serial_tx_handle) {
+            const bool listening = event->subscribe.cur_notify;
+            if (listening != s_serial_listening) {
+                s_serial_listening = listening;
+                phone_link_ready(listening);
+            }
+        }
         break;
     case BLE_GAP_EVENT_ENC_CHANGE:
         if (event->enc_change.status == 0) {
@@ -390,6 +452,11 @@ static bool stack_stop(void)
     }
     stack_free();
     s_connected = false;
+    s_conn = BLE_HS_CONN_HANDLE_NONE;
+    if (s_serial_listening) {
+        s_serial_listening = false;
+        phone_link_ready(false);
+    }
     s_running = false;
     ESP_LOGI(TAG, "off, %u bytes internal memory free", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     return true;
@@ -532,6 +599,32 @@ void watch_bt_quiet(bool quiet)
     } else {
         advertise();
     }
+}
+
+bool bt_serial_send(const char *text)
+{
+    const uint16_t conn = s_conn;
+    if (!s_running || s_working || conn == BLE_HS_CONN_HANDLE_NONE || !s_serial_listening) {
+        return false;
+    }
+    size_t left = strlen(text);
+    const size_t piece = ble_att_mtu(conn) > 23 ? ble_att_mtu(conn) - 3 : 20;
+    int waits = 0;
+    while (left > 0) {
+        const size_t n = left < piece ? left : piece;
+        struct os_mbuf *om = ble_hs_mbuf_from_flat(text, n);
+        int rc = om ? ble_gatts_notify_custom(conn, s_serial_tx_handle, om) : BLE_HS_ENOMEM;
+        if (rc == BLE_HS_ENOMEM && waits++ < 50) {
+            vTaskDelay(pdMS_TO_TICKS(20)); /* the radio is behind: let it send */
+            continue;
+        }
+        if (rc != 0) {
+            return false;
+        }
+        text += n;
+        left -= n;
+    }
+    return true;
 }
 
 bool watch_bt_media_key(uint8_t keys)

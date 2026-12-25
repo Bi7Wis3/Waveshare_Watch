@@ -26,6 +26,7 @@ void app_main(void)
 
     watch_wifi_init();
     watch_bt_init();
+    watch_phone_link_init();
     watch_sip_init();
 
     /* Let the first frame reach the panel before it lights up. */

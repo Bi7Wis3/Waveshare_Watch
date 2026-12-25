@@ -179,6 +179,52 @@ static int cmd_screen(int argc, char **argv)
     return 0;
 }
 
+/* Memory and tasks: what is free now, the least that was ever free, and what every task uses. */
+static int cmd_mem(int argc, char **argv)
+{
+    static const struct { const char *name; uint32_t caps; } HEAPS[] = {
+        {"internal", MALLOC_CAP_INTERNAL}, {"external", MALLOC_CAP_SPIRAM},
+    };
+    for (size_t i = 0; i < sizeof(HEAPS) / sizeof(HEAPS[0]); i++) {
+        printf("%s: %u free, %u at the lowest, largest block %u, of %u\n", HEAPS[i].name,
+               (unsigned)heap_caps_get_free_size(HEAPS[i].caps), (unsigned)heap_caps_get_minimum_free_size(HEAPS[i].caps),
+               (unsigned)heap_caps_get_largest_free_block(HEAPS[i].caps), (unsigned)heap_caps_get_total_size(HEAPS[i].caps));
+    }
+    static uint32_t last_total;
+    static struct { TaskHandle_t task; uint32_t ticks; } last[48];
+    UBaseType_t count = uxTaskGetNumberOfTasks();
+    TaskStatus_t *tasks = malloc(count * sizeof(TaskStatus_t));
+    if (!tasks) {
+        return 1;
+    }
+    uint32_t total = 0;
+    count = uxTaskGetSystemState(tasks, count, &total);
+    const uint32_t span = total - last_total;
+    printf("%-16s %4s %5s %10s %6s\n", "task", "prio", "core", "stack free", "cpu %");
+    for (UBaseType_t i = 0; i < count; i++) {
+        uint32_t before = 0;
+        for (size_t k = 0; k < sizeof(last) / sizeof(last[0]); k++) {
+            if (last[k].task == tasks[i].xHandle) {
+                before = last[k].ticks;
+            }
+        }
+        /* The share of one core since the last "mem"; the first call counts from boot. */
+        const float cpu = span ? 100.0f * (tasks[i].ulRunTimeCounter - before) / span : 0;
+        const int core = tasks[i].xCoreID;
+        printf("%-16s %4u %5s %10u %6.1f%s\n", tasks[i].pcTaskName, (unsigned)tasks[i].uxCurrentPriority,
+               core == 0 ? "0" : core == 1 ? "1" : "any", (unsigned)tasks[i].usStackHighWaterMark, cpu,
+               tasks[i].usStackHighWaterMark < 512 ? "  LOW STACK" : "");
+    }
+    for (size_t k = 0; k < sizeof(last) / sizeof(last[0]); k++) {
+        last[k].task = k < count ? tasks[k].xHandle : NULL;
+        last[k].ticks = k < count ? tasks[k].ulRunTimeCounter : 0;
+    }
+    last_total = total;
+    printf("%u tasks\n", (unsigned)count);
+    free(tasks);
+    return 0;
+}
+
 static int cmd_info(int argc, char **argv)
 {
     board_power_status_t p;
@@ -532,6 +578,7 @@ void watch_console_start(void)
         {.command = "duplex", .help = "Test mic and speaker together: plays a tone and reports what the mic hears", .func = cmd_duplex},
         {.command = "imu", .help = "Motion sensor: accel, gyro, temperature, steps", .func = cmd_imu},
         {.command = "wifi", .help = "wifi [set <ssid> [pass]|on|off|scan]; no args shows status", .func = cmd_wifi},
+        {.command = "mem", .help = "Memory and tasks: free and lowest-ever heap, stack left and CPU share per task", .func = cmd_mem},
         {.command = "bt", .help = "Bluetooth: bt [on|off|key play|next|prev|up|down|mute|stop]; no args shows status", .func = cmd_bt},
         {.command = "sip", .help = "Phone: sip [set <server> <user> <password>|on|off|call <number>|answer|hangup|dtmf <digits>|mute on|off|vol <0-100>|stats]", .func = cmd_sip},
         {.command = "vibrate", .help = "Run the motor: vibrate [ms]", .func = cmd_vibrate},

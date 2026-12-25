@@ -176,6 +176,10 @@ bool watch_bt_is_connected(void);         /* a phone or computer is connected ri
 /* Stops advertising for a moment (true) and starts it again (false): used around a Wi-Fi scan. */
 void watch_bt_quiet(bool quiet);
 const char *watch_bt_name(void); /* the name a phone sees */
+/* The phone app (Gadgetbridge) sets the clock, shows the phone's notifications and calls on the watch and
+   sends positions. */
+void watch_phone_link_init(void);
+bool watch_phone_linked(void); /* the phone app is connected and listening */
 /* Media keys for the connected phone or computer: the watch is also a Bluetooth remote control. */
 #define WATCH_MEDIA_PLAY_PAUSE 0x01
 #define WATCH_MEDIA_NEXT 0x02
