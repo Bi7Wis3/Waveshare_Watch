@@ -102,7 +102,27 @@ static void pick_cb(lv_event_t *e)
 {
     lv_obj_t *btn = lv_event_get_target(e);
     bool open = (bool)(intptr_t)lv_event_get_user_data(e);
-    ask_password(lv_label_get_text(lv_obj_get_child(btn, 0)), open);
+    const char *ssid = lv_label_get_text(lv_obj_get_child(btn, 0));
+    if (!open && watch_wifi_connect_known(ssid)) { /* joined before: the password is remembered */
+        lv_obj_add_state(s_toggle, LV_STATE_CHECKED);
+        show_status();
+        return;
+    }
+    ask_password(ssid, open);
+}
+
+/* Holding a network asks for its password again, for when it has changed. */
+static void pick_long_cb(lv_event_t *e)
+{
+    lv_obj_t *btn = lv_event_get_target(e);
+    bool open = (bool)(intptr_t)lv_event_get_user_data(e);
+    if (!open) {
+        lv_indev_t *indev = lv_indev_active();
+        if (indev) {
+            lv_indev_wait_release(indev);
+        }
+        ask_password(lv_label_get_text(lv_obj_get_child(btn, 0)), false);
+    }
 }
 
 /* The scan takes seconds, so it runs in a task of its own and the screen stays alive. */
@@ -148,13 +168,15 @@ static void show_networks(void)
         lv_obj_set_style_radius(row, 32, 0);
         lv_obj_set_style_bg_color(row, WATCH_COLOR_SURFACE, 0);
         lv_obj_set_style_shadow_width(row, 0, 0);
-        lv_obj_add_event_cb(row, pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)s_aps[i].open);
+        lv_obj_add_event_cb(row, pick_cb, LV_EVENT_SHORT_CLICKED, (void *)(intptr_t)s_aps[i].open);
+        lv_obj_add_event_cb(row, pick_long_cb, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)s_aps[i].open);
         lv_obj_t *name = lv_label_create(row);
         lv_label_set_text(name, s_aps[i].ssid);
         lv_obj_set_style_text_font(name, watch_font(20), 0);
         lv_obj_align(name, LV_ALIGN_LEFT_MID, 8, 0);
         lv_obj_t *icon = lv_label_create(row);
-        lv_label_set_text(icon, s_aps[i].open ? signal_word(s_aps[i].rssi) : LV_SYMBOL_WIFI);
+        lv_label_set_text(icon, s_aps[i].open ? signal_word(s_aps[i].rssi)
+                                : watch_wifi_known(s_aps[i].ssid) ? LV_SYMBOL_OK "  " LV_SYMBOL_WIFI : LV_SYMBOL_WIFI);
         lv_obj_set_style_text_font(icon, watch_font(20), 0);
         lv_obj_set_style_text_color(icon, WATCH_COLOR_DIM, 0);
         lv_obj_align(icon, LV_ALIGN_RIGHT_MID, -8, 0);

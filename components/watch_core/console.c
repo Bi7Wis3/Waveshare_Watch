@@ -421,6 +421,17 @@ static int cmd_bt(int argc, char **argv)
         watch_bt_set_enabled(true);
     } else if (argc >= 2 && !strcmp(argv[1], "off")) {
         watch_bt_set_enabled(false);
+    } else if (argc >= 3 && !strcmp(argv[1], "key")) {
+        static const struct { const char *name; uint8_t key; } KEYS[] = {
+            {"play", WATCH_MEDIA_PLAY_PAUSE}, {"next", WATCH_MEDIA_NEXT}, {"prev", WATCH_MEDIA_PREVIOUS},
+            {"up", WATCH_MEDIA_VOLUME_UP}, {"down", WATCH_MEDIA_VOLUME_DOWN}, {"mute", WATCH_MEDIA_MUTE},
+            {"stop", WATCH_MEDIA_STOP},
+        };
+        for (size_t i = 0; i < sizeof(KEYS) / sizeof(KEYS[0]); i++) {
+            if (!strcmp(argv[2], KEYS[i].name)) {
+                printf("key %s\n", watch_bt_media_key(KEYS[i].key) ? "sent" : "not sent");
+            }
+        }
     }
     printf("bluetooth %s, %s\n", watch_bt_is_enabled() ? "on" : "off",
            watch_bt_is_connected() ? "connected" : "not connected");
@@ -521,7 +532,7 @@ void watch_console_start(void)
         {.command = "duplex", .help = "Test mic and speaker together: plays a tone and reports what the mic hears", .func = cmd_duplex},
         {.command = "imu", .help = "Motion sensor: accel, gyro, temperature, steps", .func = cmd_imu},
         {.command = "wifi", .help = "wifi [set <ssid> [pass]|on|off|scan]; no args shows status", .func = cmd_wifi},
-        {.command = "bt", .help = "Bluetooth: bt [on|off]; no args shows status", .func = cmd_bt},
+        {.command = "bt", .help = "Bluetooth: bt [on|off|key play|next|prev|up|down|mute|stop]; no args shows status", .func = cmd_bt},
         {.command = "sip", .help = "Phone: sip [set <server> <user> <password>|on|off|call <number>|answer|hangup|dtmf <digits>|mute on|off|vol <0-100>|stats]", .func = cmd_sip},
         {.command = "vibrate", .help = "Run the motor: vibrate [ms]", .func = cmd_vibrate},
         {.command = "sleep", .help = "Test processor sleep: sleep [seconds]", .func = cmd_sleep},

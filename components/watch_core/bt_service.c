@@ -28,6 +28,17 @@ void ble_store_config_init(void); /* the stack's store for pairing keys; it has 
 
 #define DEVICE_NAME "esp-watch"
 #define APPEARANCE_WATCH 0x00C0
+#define APPEARANCE_HID 0x03C0 /* a phone's own Bluetooth settings list input devices, and little else */
+#define UUID_HID_SERVICE 0x1812
+#define UUID_HID_INFO 0x2A4A
+#define UUID_HID_REPORT_MAP 0x2A4B
+#define UUID_HID_CONTROL 0x2A4C
+#define UUID_HID_REPORT 0x2A4D
+#define UUID_HID_PROTOCOL 0x2A4E
+#define UUID_REPORT_REFERENCE 0x2908
+#define UUID_DEVICE_INFO_SERVICE 0x180A
+#define UUID_PNP_ID 0x2A50
+#define MEDIA_REPORT_ID 1
 #define UUID_BATTERY_SERVICE 0x180F
 #define UUID_BATTERY_LEVEL 0x2A19
 #define UUID_TIME_SERVICE 0x1805
@@ -49,6 +60,8 @@ static volatile bool s_quiet;     /* not advertising for a moment, so Wi-Fi can 
 static SemaphoreHandle_t s_synced; /* given when the host and the radio have found each other */
 static struct ble_npl_callout s_battery_timer;
 static uint16_t s_battery_handle;
+static uint16_t s_media_handle;
+static volatile uint16_t s_conn = BLE_HS_CONN_HANDLE_NONE;
 
 /* ---- Services ---------------------------------------------------------- */
 
@@ -107,7 +120,105 @@ static int on_current_time(uint16_t conn, uint16_t attr, struct ble_gatt_access_
     return ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR ? write_time(ctxt->om) : read_time(ctxt->om);
 }
 
+/* Media remote: the watch is an input device with eight keys, one bit each (see watch_bt_media_key). */
+static const uint8_t MEDIA_REPORT_MAP[] = {
+    0x05, 0x0C,       /* usage page: consumer */
+    0x09, 0x01,       /* usage: consumer control */
+    0xA1, 0x01,       /* collection: application */
+    0x85, MEDIA_REPORT_ID,
+    0x15, 0x00,       /* each key 0 or 1 */
+    0x25, 0x01,
+    0x75, 0x01,       /* 1 bit each */
+    0x95, 0x08,       /* 8 keys */
+    0x09, 0xCD,       /* play/pause */
+    0x09, 0xB5,       /* next track */
+    0x09, 0xB6,       /* previous track */
+    0x09, 0xE9,       /* volume up */
+    0x09, 0xEA,       /* volume down */
+    0x09, 0xE2,       /* mute */
+    0x09, 0xB7,       /* stop */
+    0x0A, 0x23, 0x02, /* home */
+    0x81, 0x02,       /* input: data, variable, absolute */
+    0xC0,
+};
+
+static int on_hid(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
+{
+    static const uint8_t INFO[] = {0x11, 0x01, 0x00, 0x02}; /* HID 1.11, no country, normally connectable */
+    static const uint8_t PNP[] = {0x01, 0xE5, 0x02, 0x01, 0x00, 0x00, 0x01}; /* Bluetooth id of Espressif */
+    static const uint8_t REPORT_REF[] = {MEDIA_REPORT_ID, 0x01};            /* an input report */
+    static const uint8_t PROTOCOL = 1, RELEASED = 0;
+    const void *data = NULL;
+    size_t len = 0;
+    if (ctxt->op == BLE_GATT_ACCESS_OP_WRITE_CHR) {
+        return 0; /* suspend, and the protocol mode: nothing to do */
+    }
+    switch ((uintptr_t)arg) {
+    case UUID_HID_INFO: data = INFO; len = sizeof(INFO); break;
+    case UUID_HID_REPORT_MAP: data = MEDIA_REPORT_MAP; len = sizeof(MEDIA_REPORT_MAP); break;
+    case UUID_HID_PROTOCOL: data = &PROTOCOL; len = 1; break;
+    case UUID_HID_REPORT: data = &RELEASED; len = 1; break;
+    case UUID_REPORT_REFERENCE: data = REPORT_REF; len = sizeof(REPORT_REF); break;
+    case UUID_PNP_ID: data = PNP; len = sizeof(PNP); break;
+    default: return BLE_ATT_ERR_UNLIKELY;
+    }
+    return os_mbuf_append(ctxt->om, data, len) == 0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+}
+
 static const struct ble_gatt_svc_def s_services[] = {
+    {
+        .type = BLE_GATT_SVC_TYPE_PRIMARY,
+        .uuid = BLE_UUID16_DECLARE(UUID_HID_SERVICE),
+        .characteristics = (struct ble_gatt_chr_def[]){
+            {
+                .uuid = BLE_UUID16_DECLARE(UUID_HID_INFO),
+                .access_cb = on_hid, .arg = (void *)UUID_HID_INFO,
+                .flags = BLE_GATT_CHR_F_READ,
+            },
+            {
+                .uuid = BLE_UUID16_DECLARE(UUID_HID_REPORT_MAP),
+                .access_cb = on_hid, .arg = (void *)UUID_HID_REPORT_MAP,
+                .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC,
+            },
+            {
+                .uuid = BLE_UUID16_DECLARE(UUID_HID_CONTROL),
+                .access_cb = on_hid, .arg = (void *)UUID_HID_CONTROL,
+                .flags = BLE_GATT_CHR_F_WRITE_NO_RSP,
+            },
+            {
+                .uuid = BLE_UUID16_DECLARE(UUID_HID_PROTOCOL),
+                .access_cb = on_hid, .arg = (void *)UUID_HID_PROTOCOL,
+                .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_WRITE_NO_RSP,
+            },
+            {
+                .uuid = BLE_UUID16_DECLARE(UUID_HID_REPORT),
+                .access_cb = on_hid, .arg = (void *)UUID_HID_REPORT,
+                .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_NOTIFY,
+                .val_handle = &s_media_handle,
+                .descriptors = (struct ble_gatt_dsc_def[]){
+                    {
+                        .uuid = BLE_UUID16_DECLARE(UUID_REPORT_REFERENCE),
+                        .att_flags = BLE_ATT_F_READ,
+                        .access_cb = on_hid, .arg = (void *)UUID_REPORT_REFERENCE,
+                    },
+                    {0},
+                },
+            },
+            {0},
+        },
+    },
+    {
+        .type = BLE_GATT_SVC_TYPE_PRIMARY,
+        .uuid = BLE_UUID16_DECLARE(UUID_DEVICE_INFO_SERVICE),
+        .characteristics = (struct ble_gatt_chr_def[]){
+            {
+                .uuid = BLE_UUID16_DECLARE(UUID_PNP_ID),
+                .access_cb = on_hid, .arg = (void *)UUID_PNP_ID,
+                .flags = BLE_GATT_CHR_F_READ,
+            },
+            {0},
+        },
+    },
     {
         .type = BLE_GATT_SVC_TYPE_PRIMARY,
         .uuid = BLE_UUID16_DECLARE(UUID_BATTERY_SERVICE),
@@ -159,6 +270,7 @@ static void advertise(void)
         return;
     }
     static const ble_uuid16_t uuids[] = {
+        BLE_UUID16_INIT(UUID_HID_SERVICE),
         BLE_UUID16_INIT(UUID_BATTERY_SERVICE),
         BLE_UUID16_INIT(UUID_TIME_SERVICE),
     };
@@ -170,7 +282,7 @@ static void advertise(void)
         .uuids16 = uuids,
         .num_uuids16 = sizeof(uuids) / sizeof(uuids[0]),
         .uuids16_is_complete = 1,
-        .appearance = APPEARANCE_WATCH,
+        .appearance = APPEARANCE_HID,
         .appearance_is_present = 1,
     };
     const struct ble_gap_adv_params params = {
@@ -197,6 +309,7 @@ static int on_gap_event(struct ble_gap_event *event, void *arg)
     switch (event->type) {
     case BLE_GAP_EVENT_CONNECT:
         s_connected = event->connect.status == 0;
+        s_conn = s_connected ? event->connect.conn_handle : BLE_HS_CONN_HANDLE_NONE;
         if (s_connected) {
             ESP_LOGI(TAG, "connected");
             battery_timer_start();
@@ -207,6 +320,7 @@ static int on_gap_event(struct ble_gap_event *event, void *arg)
     case BLE_GAP_EVENT_DISCONNECT:
         ESP_LOGI(TAG, "disconnected (%d)", event->disconnect.reason);
         s_connected = false;
+        s_conn = BLE_HS_CONN_HANDLE_NONE;
         ble_npl_callout_stop(&s_battery_timer);
         advertise();
         break;
@@ -310,7 +424,7 @@ static bool stack_start(void)
         rc = ble_svc_gap_device_name_set(DEVICE_NAME);
     }
     if (rc == 0) {
-        rc = ble_svc_gap_device_appearance_set(APPEARANCE_WATCH);
+        rc = ble_svc_gap_device_appearance_set(APPEARANCE_HID);
     }
     if (rc != 0) {
         ESP_LOGE(TAG, "could not add the services (%d)", rc);
@@ -418,6 +532,24 @@ void watch_bt_quiet(bool quiet)
     } else {
         advertise();
     }
+}
+
+bool watch_bt_media_key(uint8_t keys)
+{
+    const uint16_t conn = s_conn;
+    if (!s_running || s_working || conn == BLE_HS_CONN_HANDLE_NONE) {
+        return false;
+    }
+    /* Pressed, then released. */
+    const uint8_t reports[2] = {keys, 0};
+    for (int i = 0; i < 2; i++) {
+        struct os_mbuf *om = ble_hs_mbuf_from_flat(&reports[i], 1);
+        if (!om || ble_gatts_notify_custom(conn, s_media_handle, om) != 0) {
+            return false;
+        }
+        vTaskDelay(pdMS_TO_TICKS(30));
+    }
+    return true;
 }
 
 const char *watch_bt_name(void)

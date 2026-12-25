@@ -8,6 +8,7 @@
  * Wi-Fi events arrive on the system event task; the status snapshot is guarded by a mutex so the UI task
  * can read it at any time.
  */
+#include <stdlib.h>
 #include <string.h>
 #include "esp_event.h"
 #include "esp_log.h"
@@ -133,6 +134,85 @@ static void load_creds(wifi_config_t *cfg)
     cfg->sta.scan_method = WIFI_ALL_CHANNEL_SCAN; /* pick the strongest matching AP */
 }
 
+/* ---- Remembered networks ----------------------------------------------- */
+
+/* Every network that was joined keeps its password: one line each, "name<0x1F>password", newest first. */
+#define NETS_KEY "wifi_nets"
+#define NETS_MAX 8
+#define NETS_LEN (NETS_MAX * (33 + 65 + 2) + 1)
+#define NETS_SEP '\x1f'
+
+/* Looks a network up; copies its password when pass is not NULL. */
+static bool nets_find(const char *ssid, char *pass, size_t pass_len)
+{
+    char *all = malloc(NETS_LEN);
+    if (!all) {
+        return false;
+    }
+    settings_get_str(NETS_KEY, all, NETS_LEN, "");
+    bool found = false;
+    char *save = NULL;
+    for (char *line = strtok_r(all, "\n", &save); line && !found; line = strtok_r(NULL, "\n", &save)) {
+        char *sep = strchr(line, NETS_SEP);
+        if (sep && (size_t)(sep - line) == strlen(ssid) && !strncmp(line, ssid, sep - line)) {
+            found = true;
+            if (pass) {
+                strlcpy(pass, sep + 1, pass_len);
+            }
+        }
+    }
+    free(all);
+    return found;
+}
+
+/* Puts a network first in the list (password NULL: only removes it); the oldest falls off the end. */
+static void nets_put(const char *ssid, const char *password)
+{
+    char *all = malloc(NETS_LEN), *out = calloc(1, NETS_LEN);
+    if (all && out && ssid[0] && !strchr(ssid, '\n') && !strchr(ssid, NETS_SEP)) {
+        settings_get_str(NETS_KEY, all, NETS_LEN, "");
+        int count = 0;
+        size_t used = 0;
+        if (password && !strchr(password, '\n')) {
+            used = snprintf(out, NETS_LEN, "%s%c%s\n", ssid, NETS_SEP, password);
+            count = 1;
+        }
+        char *save = NULL;
+        for (char *line = strtok_r(all, "\n", &save); line && count < NETS_MAX; line = strtok_r(NULL, "\n", &save)) {
+            char *sep = strchr(line, NETS_SEP);
+            const bool same = sep && (size_t)(sep - line) == strlen(ssid) && !strncmp(line, ssid, sep - line);
+            if (sep && !same && used + strlen(line) + 2 < NETS_LEN) {
+                used += snprintf(out + used, NETS_LEN - used, "%s\n", line);
+                count++;
+            }
+        }
+        settings_set_str(NETS_KEY, out);
+    }
+    free(all);
+    free(out);
+}
+
+bool watch_wifi_known(const char *ssid)
+{
+    return nets_find(ssid, NULL, 0);
+}
+
+bool watch_wifi_connect_known(const char *ssid)
+{
+    char pass[65];
+    if (!nets_find(ssid, pass, sizeof(pass))) {
+        return false;
+    }
+    watch_wifi_set_credentials(ssid, pass);
+    watch_wifi_set_enabled(true);
+    return true;
+}
+
+void watch_wifi_forget(const char *ssid)
+{
+    nets_put(ssid, NULL);
+}
+
 bool watch_wifi_has_credentials(void)
 {
     char ssid[33];
@@ -156,6 +236,7 @@ void watch_wifi_set_credentials(const char *ssid, const char *password)
 {
     settings_set_str("wifi_ssid", ssid);
     settings_set_str("wifi_pass", password ? password : "");
+    nets_put(ssid, password ? password : "");
     lock();
     strlcpy(s_status.ssid, ssid, sizeof(s_status.ssid));
     unlock();
@@ -293,6 +374,15 @@ void watch_wifi_init(void)
     s_lock = xSemaphoreCreateMutex();
     s_status.state = WATCH_WIFI_OFF;
 
+    {
+        /* A network saved before the watch remembered several. */
+        char ssid[33], pass[65];
+        settings_get_str("wifi_ssid", ssid, sizeof(ssid), "");
+        settings_get_str("wifi_pass", pass, sizeof(pass), "");
+        if (ssid[0] && !nets_find(ssid, NULL, 0)) {
+            nets_put(ssid, pass);
+        }
+    }
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     s_netif = esp_netif_create_default_wifi_sta();
@@ -303,6 +393,12 @@ void watch_wifi_init(void)
     ESP_ERROR_CHECK(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_wifi_event, NULL, NULL));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+    /* 20 MHz channels only: on a 40 MHz Wi-Fi link some Android phones no longer receive the watch's
+       Bluetooth advertising (Espressif advisory AR2024-001). */
+    esp_err_t bw = esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW_HT20);
+    if (bw != ESP_OK) {
+        ESP_LOGW(TAG, "could not set 20 MHz (%s)", esp_err_to_name(bw));
+    }
     /* Wi-Fi uses less power with a little modem sleep; the link stays up. */
     esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
 

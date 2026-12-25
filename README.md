@@ -48,16 +48,17 @@ that later grows into a private app store.
 - **Time** kept by the clock chip across reboots and power-off, and set over the network (SNTP) when Wi-Fi is on.
   Time zone is picked in Settings (Amsterdam by default).
 - **Wi-Fi** station: switch it on, pick a network from the scan, type the password on-screen; a live status
-  panel (SSID, IP, signal). Works alongside Bluetooth.
+  panel (SSID, IP, signal). The passwords of the last eight networks are remembered (a tick marks them; tap
+  to join, hold to type a new password). Works alongside Bluetooth.
 - **Steps** counted by the motion sensor's hardware pedometer; a daily total that rolls over at midnight.
 - **Power:** battery level and charging, brightness, screen off after a timeout, and the processor sleeps while
   the screen is dark on battery (wakes on touch, button or in time for the next alarm). Stays awake on USB.
 - **Bluetooth** (Low Energy), switched on and off in the quick settings or on its own page; off by default.
-  The watch shows up as "esp-watch", can be paired from a phone or computer (no code needed; the pairing is
-  remembered, and the Bluetooth page can forget it) and offers the standard battery and current-time services,
-  so an app such as nRF Connect can read the battery level and set the clock. Some phones do not list it in
-  their own Bluetooth settings; a scanner app does. While Bluetooth is on the processor does not sleep, which
-  costs battery.
+  The watch shows up as "esp-watch" in a phone's or computer's Bluetooth settings and pairs without a code;
+  the pairing is remembered, and the Bluetooth page can forget it. To the phone it is a small media remote
+  (play/pause, next, previous, volume: `watch_bt_media_key()`, console `bt key play`), which is also what
+  makes phones list it. It offers the standard battery and current-time services too. While Bluetooth is on
+  the processor does not sleep, which costs battery.
 - **Phone**: calls over Wi-Fi with a SIP account (from a VoIP provider or your own exchange): dial pad, incoming
   calls with ring and buzz, mute, volume, keypad tones, recent numbers and contacts from `contacts.txt` on the
   SD card. The account is typed in on the watch (Phone, list button, Account) or read from `sip.txt` on the

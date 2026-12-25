@@ -157,6 +157,10 @@ void watch_wifi_set_enabled(bool enable);
 bool watch_wifi_is_enabled(void);
 void watch_wifi_set_credentials(const char *ssid, const char *password);
 bool watch_wifi_has_credentials(void);
+/* The watch remembers the password of every network it joined (the last eight). */
+bool watch_wifi_known(const char *ssid);
+bool watch_wifi_connect_known(const char *ssid); /* joins with the remembered password; false if unknown */
+void watch_wifi_forget(const char *ssid);
 void watch_wifi_get_status(watch_wifi_status_t *out);
 /* Blocks for a second or two while it scans; returns the number written, strongest first is not guaranteed. */
 int watch_wifi_scan(watch_wifi_ap_t *out, int max);
@@ -172,6 +176,15 @@ bool watch_bt_is_connected(void);         /* a phone or computer is connected ri
 /* Stops advertising for a moment (true) and starts it again (false): used around a Wi-Fi scan. */
 void watch_bt_quiet(bool quiet);
 const char *watch_bt_name(void); /* the name a phone sees */
+/* Media keys for the connected phone or computer: the watch is also a Bluetooth remote control. */
+#define WATCH_MEDIA_PLAY_PAUSE 0x01
+#define WATCH_MEDIA_NEXT 0x02
+#define WATCH_MEDIA_PREVIOUS 0x04
+#define WATCH_MEDIA_VOLUME_UP 0x08
+#define WATCH_MEDIA_VOLUME_DOWN 0x10
+#define WATCH_MEDIA_MUTE 0x20
+#define WATCH_MEDIA_STOP 0x40
+bool watch_bt_media_key(uint8_t keys); /* press and release; false when nothing is connected */
 void watch_bt_forget_all(void);  /* forgets every paired phone; they have to pair again */
 bool watch_bt_radio_busy(void);           /* on, or still switching: the processor must not sleep */
 
