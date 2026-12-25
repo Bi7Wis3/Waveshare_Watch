@@ -349,6 +349,40 @@ static int cmd_imu(int argc, char **argv)
     return 0;
 }
 
+/* Plays a tone for two seconds, then silence for one, while listening: the microphone should hear the tone. */
+static int cmd_duplex(int argc, char **argv)
+{
+    if (board_audio_duplex_start() != ESP_OK) {
+        printf("duplex start failed\n");
+        return 1;
+    }
+    static int16_t out[320], in[320];
+    int peak[2] = {0, 0};
+    uint32_t phase = 0;
+    for (int chunk = 0; chunk < 150; chunk++) {
+        bool tone = chunk < 100;
+        for (int i = 0; i < 320; i++) {
+            /* A 500 Hz square wave, soft: 32 samples per period at 16 kHz. */
+            out[i] = tone ? ((phase++ / 16) % 2 ? 3000 : -3000) : 0;
+        }
+        if (board_audio_duplex_write(out, 320) != ESP_OK || board_audio_duplex_read(in, 320) != ESP_OK) {
+            printf("duplex read/write failed\n");
+            break;
+        }
+        if (chunk >= 10 && (chunk < 95 || chunk >= 115)) { /* skip the start and the change-over */
+            for (int i = 0; i < 320; i++) {
+                int v = in[i] < 0 ? -in[i] : in[i];
+                if (v > peak[tone ? 0 : 1]) {
+                    peak[tone ? 0 : 1] = v;
+                }
+            }
+        }
+    }
+    board_audio_duplex_stop();
+    printf("duplex mic peak with tone %d, in silence %d\n", peak[0], peak[1]);
+    return 0;
+}
+
 static int cmd_wifi(int argc, char **argv)
 {
     if (argc >= 3 && !strcmp(argv[1], "set")) {
@@ -433,6 +467,7 @@ void watch_console_start(void)
         {.command = "play", .help = "Play a WAV: play [file|stop]; no arg plays the latest recording", .func = cmd_play},
         {.command = "sd", .help = "SD card: sd | sd clean | sd unmount", .func = cmd_sd},
         {.command = "mic", .help = "Capture a short mic burst and print raw sample range (diagnostic)", .func = cmd_mic},
+        {.command = "duplex", .help = "Test mic and speaker together: plays a tone and reports what the mic hears", .func = cmd_duplex},
         {.command = "imu", .help = "Motion sensor: accel, gyro, temperature, steps", .func = cmd_imu},
         {.command = "wifi", .help = "wifi [set <ssid> [pass]|on|off|scan]; no args shows status", .func = cmd_wifi},
         {.command = "bt", .help = "Bluetooth: bt [on|off]; no args shows status", .func = cmd_bt},

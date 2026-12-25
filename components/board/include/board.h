@@ -97,6 +97,19 @@ esp_err_t board_audio_spk_write(const void *buffer, size_t bytes);
 void board_audio_spk_set_volume(int percent);
 void board_audio_spk_stop(void);
 
+/* Microphone and speaker at the same time, for calls: 16 kHz, mono, 16 bit in both directions. Starting it
+ * closes the one-way modes above, and they refuse to start (ESP_ERR_INVALID_STATE) while it is open.
+ * Read and write block until the samples have moved; call them from one task or two, not from the UI. */
+#define BOARD_AUDIO_DUPLEX_RATE 16000
+esp_err_t board_audio_duplex_start(void);
+esp_err_t board_audio_duplex_read(int16_t *samples, size_t count);
+esp_err_t board_audio_duplex_write(const int16_t *samples, size_t count);
+void board_audio_duplex_set_volume(int percent);
+/* 0 to 37.5 dB; back to 37.5 at every start. The speaker sits next to the microphones: at full gain they clip on it. */
+void board_audio_duplex_set_mic_gain(float db);
+void board_audio_duplex_stop(void);
+bool board_audio_duplex_open(void);
+
 /* ---- microSD card (FAT at /sdcard) ------------------------------------- */
 
 #define BOARD_SD_MOUNT "/sdcard"

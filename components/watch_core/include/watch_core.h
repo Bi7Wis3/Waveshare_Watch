@@ -171,6 +171,58 @@ bool watch_bt_is_enabled(void);           /* what the user wants; false again if
 bool watch_bt_is_connected(void);         /* a phone or computer is connected right now */
 bool watch_bt_radio_busy(void);           /* on, or still switching: the processor must not sleep */
 
+/* ---- Phone: SIP calls over Wi-Fi ----------------------------------------- */
+
+/*
+ * One SIP account (UDP, G.711). When enabled and Wi-Fi is connected the watch registers with the server and
+ * can then make and take calls with its own microphone and speaker. An incoming call lights the screen,
+ * opens the "phone" app and buzzes. While the account is registered the processor does not sleep.
+ */
+typedef enum {
+    WATCH_SIP_OFF,         /* switched off */
+    WATCH_SIP_NO_ACCOUNT,  /* on, but no server or user saved */
+    WATCH_SIP_NO_NETWORK,  /* on, waiting for Wi-Fi */
+    WATCH_SIP_REGISTERING,
+    WATCH_SIP_READY,       /* registered: calls can be made and received */
+    WATCH_SIP_FAILED,      /* the server refused or does not answer; `reason` says why. Retried by itself. */
+} watch_sip_reg_t;
+
+typedef enum {
+    WATCH_CALL_IDLE,
+    WATCH_CALL_DIALING,   /* our call is on its way, no answer from the other side yet */
+    WATCH_CALL_RINGING,   /* our call rings at the other side */
+    WATCH_CALL_INCOMING,  /* someone calls us: answer or hang up */
+    WATCH_CALL_ACTIVE,    /* talking */
+    WATCH_CALL_ENDED,     /* just over; `reason` says how. Goes back to idle after a few seconds or at the next call. */
+} watch_call_state_t;
+
+typedef struct {
+    watch_sip_reg_t reg;
+    watch_call_state_t call;
+    char peer[48];     /* number or name of the other side of the current or last call */
+    char reason[48];   /* "Busy", "No answer", "Wrong password", ...; empty when there is nothing to say */
+    uint32_t talk_ms;  /* time in WATCH_CALL_ACTIVE of the current or last call */
+    bool muted;
+    bool outgoing;     /* the current or last call was made by us */
+} watch_sip_status_t;
+
+void watch_sip_init(void); /* call at boot, after watch_wifi_init() */
+void watch_sip_set_enabled(bool enable); /* saved across reboots, off by default */
+bool watch_sip_is_enabled(void);
+/* server is "host" or "host:port" (a name or an address). Saved across reboots; registers again at once. */
+void watch_sip_set_account(const char *server, const char *user, const char *password);
+void watch_sip_get_account(char *server, size_t server_len, char *user, size_t user_len); /* never the password */
+void watch_sip_get_status(watch_sip_status_t *out);
+/* ESP_ERR_INVALID_STATE when not registered or already in a call, ESP_ERR_INVALID_ARG for an empty number. */
+esp_err_t watch_sip_call(const char *number);
+void watch_sip_answer(void);
+void watch_sip_hangup(void); /* ends, cancels or rejects, whatever the call is doing */
+void watch_sip_set_muted(bool muted);
+void watch_sip_dtmf(char digit);     /* 0-9 * # during a call, for menus */
+int watch_sip_volume_get(void);      /* 0-100, saved */
+void watch_sip_volume_set(int percent);
+bool watch_sip_busy(void);           /* registered or in a call: the processor must not sleep */
+
 /* ---- Power, screen and buttons ----------------------------------------- */
 
 void watch_power_init(void);
