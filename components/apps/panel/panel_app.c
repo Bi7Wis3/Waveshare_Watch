@@ -1,4 +1,5 @@
-/* Quick settings: pulled down from the top of the screen. Swipe up, or press a button, to put it away. */
+/* Quick settings: pulled down from the top of the screen. Swipe up, or press a button, to put it away.
+   Tap a switch to flip it; hold Wi-Fi or Bluetooth to open its page. */
 #include <stdio.h>
 #include <time.h>
 #include "watch_core.h"
@@ -15,6 +16,7 @@ typedef struct {
     const char *icon;
     const char *name;
     bool (*is_on)(void); /* NULL: a shortcut, never lit */
+    const char *page;    /* the app a long press opens, or NULL */
     void (*tap)(void);
 } tile_t;
 
@@ -71,12 +73,12 @@ static void settings_tap(void)
 }
 
 static const tile_t TILES[] = {
-    {LV_SYMBOL_WIFI, "Wi-Fi", wifi_on, wifi_tap},
-    {LV_SYMBOL_BLUETOOTH, "Bluetooth", bt_on, bt_tap},
-    {LV_SYMBOL_EYE_OPEN, "Stay on", stay_on, stay_tap},
-    {LV_SYMBOL_CHARGE, "Light", NULL, torch_tap},
-    {LV_SYMBOL_TINT, "Theme", NULL, theme_tap},
-    {LV_SYMBOL_SETTINGS, "Settings", NULL, settings_tap},
+    {LV_SYMBOL_WIFI, "Wi-Fi", wifi_on, "wifi", wifi_tap},
+    {LV_SYMBOL_BLUETOOTH, "Bluetooth", bt_on, "bluetooth", bt_tap},
+    {LV_SYMBOL_EYE_OPEN, "Stay on", stay_on, NULL, stay_tap},
+    {LV_SYMBOL_CHARGE, "Light", NULL, NULL, torch_tap},
+    {LV_SYMBOL_TINT, "Theme", NULL, NULL, theme_tap},
+    {LV_SYMBOL_SETTINGS, "Settings", NULL, NULL, settings_tap},
 };
 #define TILE_COUNT ((int)(sizeof(TILES) / sizeof(TILES[0])))
 
@@ -148,6 +150,18 @@ static void tile_cb(lv_event_t *e)
     }
 }
 
+/* A long press on a switch opens its page. */
+static void tile_long_cb(lv_event_t *e)
+{
+    const tile_t *tile = lv_event_get_user_data(e);
+    if (tile->page && app_manager_launch(tile->page)) {
+        lv_indev_t *indev = lv_indev_active();
+        if (indev) {
+            lv_indev_wait_release(indev); /* the finger is still down: it must not press the new page */
+        }
+    }
+}
+
 static void brightness_cb(lv_event_t *e)
 {
     lv_obj_t *slider = lv_event_get_target(e);
@@ -169,7 +183,9 @@ static void create(lv_obj_t *screen)
         lv_obj_set_style_radius(tile, 30, 0);
         lv_obj_set_style_shadow_width(tile, 0, 0);
         lv_obj_set_style_pad_all(tile, 0, 0);
-        lv_obj_add_event_cb(tile, tile_cb, LV_EVENT_CLICKED, (void *)&TILES[i]);
+        /* Not CLICKED: that also comes when a long press ends. */
+        lv_obj_add_event_cb(tile, tile_cb, LV_EVENT_SHORT_CLICKED, (void *)&TILES[i]);
+        lv_obj_add_event_cb(tile, tile_long_cb, LV_EVENT_LONG_PRESSED, (void *)&TILES[i]);
 
         lv_obj_t *icon = lv_label_create(tile);
         lv_label_set_text(icon, TILES[i].icon);

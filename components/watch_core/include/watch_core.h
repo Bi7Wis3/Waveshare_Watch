@@ -169,6 +169,10 @@ void watch_bt_init(void);                 /* call at boot; switches the radio on
 void watch_bt_set_enabled(bool enable);   /* saved across reboots */
 bool watch_bt_is_enabled(void);           /* what the user wants; false again if the radio could not start */
 bool watch_bt_is_connected(void);         /* a phone or computer is connected right now */
+/* Stops advertising for a moment (true) and starts it again (false): used around a Wi-Fi scan. */
+void watch_bt_quiet(bool quiet);
+const char *watch_bt_name(void); /* the name a phone sees */
+void watch_bt_forget_all(void);  /* forgets every paired phone; they have to pair again */
 bool watch_bt_radio_busy(void);           /* on, or still switching: the processor must not sleep */
 
 /* ---- Phone: SIP calls over Wi-Fi ----------------------------------------- */

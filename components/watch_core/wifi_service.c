@@ -27,6 +27,7 @@ static bool s_enabled;      /* the user wants Wi-Fi on */
 static bool s_started;      /* esp_wifi_start has run */
 static bool s_sntp_running;
 static int s_retries;
+static volatile bool s_scanning; /* a scan runs: connection attempts wait, because they make it fail */
 
 #define MAX_RETRIES 8
 
@@ -87,8 +88,13 @@ static void sntp_start(void)
 static void on_wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
+        if (s_enabled && !s_scanning) {
+            esp_wifi_connect();
+        }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        if (s_scanning) {
+            return; /* the scan connects again when it is done */
+        }
         set_state(s_enabled ? WATCH_WIFI_CONNECTING : WATCH_WIFI_OFF);
         if (s_enabled && s_retries++ < MAX_RETRIES) {
             esp_wifi_connect();
@@ -137,7 +143,11 @@ bool watch_wifi_has_credentials(void)
 static void ensure_started(void)
 {
     if (!s_started) {
-        ESP_ERROR_CHECK(esp_wifi_start());
+        esp_err_t err = esp_wifi_start();
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "could not start the radio (%s)", esp_err_to_name(err));
+            return;
+        }
         s_started = true;
     }
 }
@@ -165,7 +175,21 @@ void watch_wifi_set_enabled(bool enable)
         lock();
         strlcpy(s_status.ssid, (char *)cfg.sta.ssid, sizeof(s_status.ssid));
         unlock();
-        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &cfg));
+        /* New details are refused while a connection attempt is running: end it first, and try again if
+           the retry logic got in between. */
+        esp_err_t err = ESP_FAIL;
+        for (int attempt = 0; attempt < 5 && err != ESP_OK; attempt++) {
+            if (s_started) {
+                esp_wifi_disconnect();
+            }
+            err = esp_wifi_set_config(WIFI_IF_STA, &cfg);
+            if (err != ESP_OK) {
+                vTaskDelay(pdMS_TO_TICKS(100));
+            }
+        }
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "could not set the network (%s)", esp_err_to_name(err));
+        }
         ensure_started();
         set_state(cfg.sta.ssid[0] ? WATCH_WIFI_CONNECTING : WATCH_WIFI_IDLE);
         if (cfg.sta.ssid[0]) {
@@ -191,13 +215,44 @@ bool watch_wifi_is_enabled(void)
 int watch_wifi_scan(watch_wifi_ap_t *out, int max)
 {
     bool was_off = !s_started;
+    s_scanning = true;
     ensure_started(); /* scanning needs the radio on, even when Wi-Fi is "off" */
+    watch_wifi_status_t before;
+    watch_wifi_get_status(&before);
+    bool reconnect = s_enabled && before.state != WATCH_WIFI_CONNECTED && watch_wifi_has_credentials();
+    if (reconnect) {
+        esp_wifi_disconnect(); /* a connection attempt in progress would make the scan fail */
+    }
 
-    const wifi_scan_config_t cfg = {.show_hidden = false};
-    if (esp_wifi_scan_start(&cfg, true) != ESP_OK) {
+    /* Bluetooth shares the antenna: it stops advertising for the scan, and with a phone connected (which
+       cannot be paused) the scan listens longer on each channel. */
+    bool bt = watch_bt_is_enabled();
+    if (bt) {
+        watch_bt_quiet(true);
+    }
+    /* Longer on each channel than the default: a quick scan often misses half the networks. */
+    wifi_scan_config_t cfg = {.show_hidden = false};
+    cfg.scan_time.active.min = 120;
+    cfg.scan_time.active.max = bt && watch_bt_is_connected() ? 400 : 250;
+    esp_err_t err = esp_wifi_scan_start(&cfg, true);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "scan failed (%s), trying once more", esp_err_to_name(err));
+        esp_wifi_scan_stop();
+        err = esp_wifi_scan_start(&cfg, true);
+    }
+    if (bt) {
+        watch_bt_quiet(false);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "scan failed (%s)", esp_err_to_name(err));
         if (was_off) {
             esp_wifi_stop();
             s_started = false;
+        }
+        s_scanning = false;
+        if (reconnect && s_enabled) {
+            s_retries = 0;
+            esp_wifi_connect();
         }
         return 0;
     }
@@ -221,6 +276,12 @@ int watch_wifi_scan(watch_wifi_ap_t *out, int max)
     if (was_off) {
         esp_wifi_stop();
         s_started = false;
+    }
+    s_scanning = false;
+    if (reconnect && s_enabled) {
+        s_retries = 0;
+        set_state(WATCH_WIFI_CONNECTING);
+        esp_wifi_connect();
     }
     return n;
 }

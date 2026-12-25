@@ -150,6 +150,11 @@ static void apps_cb(lv_event_t *e)
     }
 }
 
+static void bluetooth_cb(lv_event_t *e)
+{
+    app_manager_launch("bluetooth");
+}
+
 static void poweroff_cb(lv_event_t *e)
 {
     board_power_off();
@@ -203,6 +208,7 @@ static void create(lv_obj_t *screen)
                           watch_bg_name(watch_bg_get()));
 
     lv_label_set_text(pill(page, WATCH_COLOR_SURFACE, wifi_cb, LV_EVENT_CLICKED), LV_SYMBOL_WIFI "  Wi-Fi");
+    lv_label_set_text(pill(page, WATCH_COLOR_SURFACE, bluetooth_cb, LV_EVENT_CLICKED), LV_SYMBOL_BLUETOOTH "  Bluetooth");
     lv_label_set_text(pill(page, WATCH_COLOR_SURFACE, apps_cb, LV_EVENT_CLICKED), LV_SYMBOL_LIST "  Apps shown");
 
     const board_power_status_t *power = watch_power_status();

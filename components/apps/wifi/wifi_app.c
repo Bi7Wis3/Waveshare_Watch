@@ -5,6 +5,8 @@
  */
 #include <stdio.h>
 #include <string.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "watch_core.h"
 
 #define MAX_APS 16
@@ -103,39 +105,84 @@ static void pick_cb(lv_event_t *e)
     ask_password(lv_label_get_text(lv_obj_get_child(btn, 0)), open);
 }
 
-static void run_scan(void)
+/* The scan takes seconds, so it runs in a task of its own and the screen stays alive. */
+enum { SCAN_IDLE, SCAN_RUNNING, SCAN_DONE };
+static volatile int s_scan_state;
+static watch_wifi_ap_t s_aps[MAX_APS];
+static int s_ap_count;
+static lv_timer_t *s_scan_timer;
+
+static void scan_task(void *arg)
+{
+    int n = watch_wifi_scan(s_aps, MAX_APS);
+    if (n == 0) {
+        n = watch_wifi_scan(s_aps, MAX_APS); /* one scan can miss everything: look again before saying so */
+    }
+    s_ap_count = n;
+    s_scan_state = SCAN_DONE;
+    vTaskDelete(NULL);
+}
+
+static void list_note(const char *text)
 {
     lv_obj_clean(s_list);
-    lv_obj_t *busy = lv_label_create(s_list);
-    lv_label_set_text(busy, "Scanning...");
-    lv_obj_set_style_text_color(busy, WATCH_COLOR_DIM, 0);
-    lv_refr_now(NULL); /* paint "Scanning..." before the blocking scan */
+    lv_obj_t *note = lv_label_create(s_list);
+    lv_label_set_text(note, text);
+    lv_obj_set_style_text_color(note, WATCH_COLOR_DIM, 0);
+}
 
-    static watch_wifi_ap_t aps[MAX_APS];
-    int n = watch_wifi_scan(aps, MAX_APS);
-    lv_obj_clean(s_list);
-    if (n == 0) {
-        lv_obj_t *none = lv_label_create(s_list);
-        lv_label_set_text(none, "No networks found");
-        lv_obj_set_style_text_color(none, WATCH_COLOR_DIM, 0);
+static void show_networks(void)
+{
+    if (!watch_wifi_is_enabled()) {
+        list_note("Switch Wi-Fi on to see networks"); /* off means off: nothing is scanned */
         return;
     }
-    for (int i = 0; i < n; i++) {
+    if (s_ap_count == 0) {
+        list_note("No networks found");
+        return;
+    }
+    lv_obj_clean(s_list);
+    for (int i = 0; i < s_ap_count; i++) {
         lv_obj_t *row = lv_button_create(s_list);
         lv_obj_set_size(row, lv_pct(100), 64); /* explicit height: children are aligned, not laid out */
         lv_obj_set_style_radius(row, 32, 0);
         lv_obj_set_style_bg_color(row, WATCH_COLOR_SURFACE, 0);
         lv_obj_set_style_shadow_width(row, 0, 0);
-        lv_obj_add_event_cb(row, pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)aps[i].open);
+        lv_obj_add_event_cb(row, pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)s_aps[i].open);
         lv_obj_t *name = lv_label_create(row);
-        lv_label_set_text(name, aps[i].ssid);
+        lv_label_set_text(name, s_aps[i].ssid);
         lv_obj_set_style_text_font(name, watch_font(20), 0);
         lv_obj_align(name, LV_ALIGN_LEFT_MID, 8, 0);
         lv_obj_t *icon = lv_label_create(row);
-        lv_label_set_text(icon, aps[i].open ? signal_word(aps[i].rssi) : LV_SYMBOL_WIFI);
+        lv_label_set_text(icon, s_aps[i].open ? signal_word(s_aps[i].rssi) : LV_SYMBOL_WIFI);
         lv_obj_set_style_text_font(icon, watch_font(20), 0);
         lv_obj_set_style_text_color(icon, WATCH_COLOR_DIM, 0);
         lv_obj_align(icon, LV_ALIGN_RIGHT_MID, -8, 0);
+    }
+}
+
+static void run_scan(void)
+{
+    if (!watch_wifi_is_enabled()) {
+        show_networks();
+        return;
+    }
+    list_note("Scanning...");
+    if (s_scan_state == SCAN_RUNNING) {
+        return; /* its result is shown when it arrives */
+    }
+    s_scan_state = SCAN_RUNNING;
+    if (xTaskCreate(scan_task, "wifi_scan", 4096, NULL, 4, NULL) != pdPASS) {
+        s_scan_state = SCAN_IDLE;
+        list_note("Could not scan");
+    }
+}
+
+static void scan_timer_cb(lv_timer_t *timer)
+{
+    if (s_scan_state == SCAN_DONE) {
+        s_scan_state = SCAN_IDLE;
+        show_networks();
     }
 }
 
@@ -149,9 +196,7 @@ static void toggle_cb(lv_event_t *e)
     bool on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
     watch_wifi_set_enabled(on);
     show_status();
-    if (on) {
-        run_scan();
-    }
+    run_scan(); /* fills the list, or empties it when switched off */
 }
 
 /* ---- Layout ------------------------------------------------------------ */
@@ -243,12 +288,14 @@ static void create(lv_obj_t *screen)
     show_status();
     run_scan(); /* show nearby networks straight away */
     s_timer = lv_timer_create((lv_timer_cb_t)show_status, 2000, NULL);
+    s_scan_timer = lv_timer_create(scan_timer_cb, 200, NULL);
 }
 
 static void destroy(void)
 {
     lv_timer_delete(s_timer);
-    s_timer = NULL;
+    lv_timer_delete(s_scan_timer);
+    s_timer = s_scan_timer = NULL;
     s_main = s_pw_page = NULL;
 }
 

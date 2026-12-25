@@ -7,6 +7,7 @@ idf_component_register(
          "timer/timer_app.c"
          "alarms/alarms_app.c"
          "wifi/wifi_app.c"
+         "bluetooth/bluetooth_app.c"
          "steps/steps_app.c"
          "sensors/sensors_app.c"
          "sysinfo/sysinfo_app.c"

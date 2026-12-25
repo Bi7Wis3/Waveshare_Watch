@@ -128,7 +128,7 @@ static int cmd_theme(int argc, char **argv)
 static int cmd_tap(int argc, char **argv)
 {
     if (argc < 3) {
-        printf("usage: tap <x> <y>\n");
+        printf("usage: tap <x> <y> [long]\n");
         return 1;
     }
     lv_point_t point = {atoi(argv[1]), atoi(argv[2])};
@@ -136,7 +136,12 @@ static int cmd_tap(int argc, char **argv)
     lv_obj_t *obj = lv_indev_search_obj(watch_alert_active() ? lv_layer_top() : lv_screen_active(), &point);
     if (obj) {
         lv_display_trigger_activity(NULL);
-        lv_obj_send_event(obj, LV_EVENT_CLICKED, NULL);
+        if (argc > 3 && !strcmp(argv[3], "long")) {
+            lv_obj_send_event(obj, LV_EVENT_LONG_PRESSED, NULL);
+        } else {
+            lv_obj_send_event(obj, LV_EVENT_SHORT_CLICKED, NULL);
+            lv_obj_send_event(obj, LV_EVENT_CLICKED, NULL);
+        }
     }
     board_lvgl_unlock();
     printf("tap %s\n", obj ? "handled" : "ignored");
@@ -457,7 +462,7 @@ void watch_console_start(void)
         {.command = "app", .help = "List apps, or open one: app <id>", .func = cmd_app},
         {.command = "swipe", .help = "Simulate a swipe: swipe left|right|up|down [edge] (edge = from the screen edge)", .func = cmd_swipe},
         {.command = "theme", .help = "Show or set the look: theme [<theme 0-6> [<background 0-3>]]", .func = cmd_theme},
-        {.command = "tap", .help = "Simulate a tap: tap <x> <y>", .func = cmd_tap},
+        {.command = "tap", .help = "Simulate a tap or a long press: tap <x> <y> [long]", .func = cmd_tap},
         {.command = "button", .help = "Simulate a button press: button boot|pwr", .func = cmd_button},
         {.command = "screen", .help = "screen [on|off|timeout <s>|brightness <10-255>]", .func = cmd_screen},
         {.command = "info", .help = "Battery, touch chip, buttons, I2C scan, memory", .func = cmd_info},

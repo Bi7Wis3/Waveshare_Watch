@@ -24,6 +24,8 @@
 
 static const char *TAG = "bt";
 
+void ble_store_config_init(void); /* the stack's store for pairing keys; it has no header */
+
 #define DEVICE_NAME "esp-watch"
 #define APPEARANCE_WATCH 0x00C0
 #define UUID_BATTERY_SERVICE 0x180F
@@ -32,8 +34,8 @@ static const char *TAG = "bt";
 #define UUID_CURRENT_TIME 0x2A2B
 #define CURRENT_TIME_LEN 10
 
-#define ADV_INTERVAL_MIN_MS 300 /* slow enough to save power, still found within a second or two */
-#define ADV_INTERVAL_MAX_MS 400
+#define ADV_INTERVAL_MIN_MS 100 /* quick, so a phone's short scan in its settings finds the watch */
+#define ADV_INTERVAL_MAX_MS 150
 #define BATTERY_NOTIFY_MS 60000
 #define SYNC_TIMEOUT_MS 3000
 #define STOP_RETRY_MS 500
@@ -43,6 +45,7 @@ static volatile bool s_wanted;    /* the user wants Bluetooth on */
 static volatile bool s_working;   /* the worker task is starting or stopping the stack */
 static volatile bool s_running;   /* the stack is up */
 static volatile bool s_connected;
+static volatile bool s_quiet;     /* not advertising for a moment, so Wi-Fi can scan */
 static SemaphoreHandle_t s_synced; /* given when the host and the radio have found each other */
 static struct ble_npl_callout s_battery_timer;
 static uint16_t s_battery_handle;
@@ -152,7 +155,7 @@ static int on_gap_event(struct ble_gap_event *event, void *arg);
 
 static void advertise(void)
 {
-    if (!s_wanted || s_connected || ble_gap_adv_active()) {
+    if (!s_wanted || s_quiet || s_connected || ble_gap_adv_active()) {
         return;
     }
     static const ble_uuid16_t uuids[] = {
@@ -207,6 +210,21 @@ static int on_gap_event(struct ble_gap_event *event, void *arg)
         ble_npl_callout_stop(&s_battery_timer);
         advertise();
         break;
+    case BLE_GAP_EVENT_ENC_CHANGE:
+        if (event->enc_change.status == 0) {
+            ESP_LOGI(TAG, "link encrypted");
+        } else {
+            ESP_LOGW(TAG, "pairing failed (0x%x)", event->enc_change.status);
+        }
+        break;
+    case BLE_GAP_EVENT_REPEAT_PAIRING: {
+        /* The phone forgot us and pairs again: drop the old keys and let it. */
+        struct ble_gap_conn_desc desc;
+        if (ble_gap_conn_find(event->repeat_pairing.conn_handle, &desc) == 0) {
+            ble_store_util_delete_peer(&desc.peer_id_addr);
+        }
+        return BLE_GAP_REPEAT_PAIRING_RETRY;
+    }
     case BLE_GAP_EVENT_ADV_COMPLETE:
         advertise();
         break;
@@ -273,6 +291,13 @@ static bool stack_start(void)
     ble_npl_callout_init(&s_battery_timer, nimble_port_get_dflt_eventq(), on_battery_timer, NULL);
     ble_hs_cfg.sync_cb = on_sync;
     ble_hs_cfg.reset_cb = on_reset;
+    /* Pairing without a code ("just works"), remembered on both sides. */
+    ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
+    ble_hs_cfg.sm_io_cap = BLE_HS_IO_NO_INPUT_OUTPUT;
+    ble_hs_cfg.sm_bonding = 1;
+    ble_hs_cfg.sm_sc = 1;
+    ble_hs_cfg.sm_our_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
+    ble_hs_cfg.sm_their_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
 
     /* Shutting down forgets the services, so they are added on every start. */
     ble_svc_gap_init();
@@ -292,6 +317,8 @@ static bool stack_start(void)
         stack_free();
         return false;
     }
+
+    ble_store_config_init();
 
     xSemaphoreTake(s_synced, 0);
     /* Not nimble_port_freertos_init(): that aborts when there is no memory for the task. */
@@ -377,6 +404,35 @@ bool watch_bt_is_enabled(void)
 bool watch_bt_is_connected(void)
 {
     return s_connected;
+}
+
+/* The two radios share the antenna, and a Wi-Fi scan finds nothing while Bluetooth advertises. */
+void watch_bt_quiet(bool quiet)
+{
+    s_quiet = quiet;
+    if (!s_running || s_working || !ble_hs_synced()) {
+        return;
+    }
+    if (quiet) {
+        ble_gap_adv_stop();
+    } else {
+        advertise();
+    }
+}
+
+const char *watch_bt_name(void)
+{
+    return DEVICE_NAME;
+}
+
+void watch_bt_forget_all(void)
+{
+    if (s_running && !s_working && ble_hs_synced()) {
+        ble_store_clear();
+        ESP_LOGI(TAG, "paired phones forgotten");
+    } else {
+        ESP_LOGW(TAG, "switch Bluetooth on to forget paired phones");
+    }
 }
 
 bool watch_bt_radio_busy(void)

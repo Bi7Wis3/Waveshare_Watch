@@ -47,14 +47,17 @@ that later grows into a private app store.
   alert and buzzes the vibration motor until dismissed.
 - **Time** kept by the clock chip across reboots and power-off, and set over the network (SNTP) when Wi-Fi is on.
   Time zone is picked in Settings (Amsterdam by default).
-- **Wi-Fi** station: scan, pick a network, type the password on-screen; a live status panel (SSID, IP, signal).
+- **Wi-Fi** station: switch it on, pick a network from the scan, type the password on-screen; a live status
+  panel (SSID, IP, signal). Works alongside Bluetooth.
 - **Steps** counted by the motion sensor's hardware pedometer; a daily total that rolls over at midnight.
 - **Power:** battery level and charging, brightness, screen off after a timeout, and the processor sleeps while
   the screen is dark on battery (wakes on touch, button or in time for the next alarm). Stays awake on USB.
-- **Bluetooth** (Low Energy), switched on and off in the quick settings; off by default. The watch shows up
-  as "esp-watch" and offers the standard battery and current-time services, so a phone app such as nRF Connect
-  can read the battery level and set the clock. There is no pairing yet: anyone in range can connect. While
-  Bluetooth is on the processor does not sleep, which costs battery.
+- **Bluetooth** (Low Energy), switched on and off in the quick settings or on its own page; off by default.
+  The watch shows up as "esp-watch", can be paired from a phone or computer (no code needed; the pairing is
+  remembered, and the Bluetooth page can forget it) and offers the standard battery and current-time services,
+  so an app such as nRF Connect can read the battery level and set the clock. Some phones do not list it in
+  their own Bluetooth settings; a scanner app does. While Bluetooth is on the processor does not sleep, which
+  costs battery.
 - **USB console** for setting the time, screenshots and diagnostics.
 
 ## Using the watch
@@ -64,6 +67,7 @@ that later grows into a private app store.
 | Swipe left / right | Next / previous app, through all the apps shown in the list (the clock is the first) |
 | Long press on the clock | Pick a watch face |
 | Pull down from the top edge (anywhere on the clock) | Quick settings: Wi-Fi, Bluetooth, stay on, light, theme, settings, brightness |
+| Hold the Wi-Fi or Bluetooth tile in the quick settings | Its page (networks, paired phones) |
 | Pull up from the bottom edge (anywhere on the clock) | App list, with Settings at the end |
 | Swipe up in the quick settings, sideways in either menu | Put the menu away |
 | Any button in an app | Back to the clock (sub-screens step back first) |
@@ -106,7 +110,7 @@ To go back to Waveshare's firmware, write the backup:
 | `main/` | Boot order |
 | `components/board/` | Everything that knows a pin or a chip: display, touch, power chip, clock chip, buttons |
 | `components/watch_core/` | App manager, settings, themes, time, screen/buttons/sleep, steps, Wi-Fi, timer & alarms, fonts, USB console |
-| `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `panel/` (quick settings), `stopwatch/`, `timer/`, `alarms/`, `steps/`, `wifi/`, `calculator/`, `calendar/`, `flashlight/`, `breathe/`, `metronome/`, `dice/`, `tilt/`, `recorder/`, `audio/`, `sensors/`, `sysinfo/`, `settings/` |
+| `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `panel/` (quick settings), `stopwatch/`, `timer/`, `alarms/`, `steps/`, `wifi/`, `bluetooth/`, `calculator/`, `calendar/`, `flashlight/`, `breathe/`, `metronome/`, `dice/`, `tilt/`, `recorder/`, `audio/`, `sensors/`, `sysinfo/`, `settings/` |
 | `tools/` | `env.sh` (build environment), `watch.py` (talk to the watch over USB) |
 | `docs/hardware.md` | Pin map, chips and known traps |
 | `backups/` | Factory firmware images (not in git) |
