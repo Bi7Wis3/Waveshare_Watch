@@ -144,8 +144,8 @@ static void on_message(const char *json)
                                   : "{\"t\":\"gps_power\",\"status\":false}\r\n");
     } else if (!strcmp(type, "gps")) {
         double lat, lon, alt = 0, speed = 0, course = 0, time = 0, sats = 0, hdop = 0;
-        if (field_num(json, "lat", &lat) && field_num(json, "lon", &lon)) {
-            field_num(json, "alt", &alt);
+        /* Without a height the fix is of no use to a flight: a height of 0 would spoil the takeoff level. */
+        if (field_num(json, "lat", &lat) && field_num(json, "lon", &lon) && field_num(json, "alt", &alt)) {
             field_num(json, "speed", &speed);
             field_num(json, "course", &course);
             field_num(json, "time", &time);

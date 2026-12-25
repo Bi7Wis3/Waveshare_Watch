@@ -28,6 +28,7 @@ void app_main(void)
     watch_bt_init();
     watch_phone_link_init();
     watch_sip_init();
+    watch_gps_init();
 
     /* Let the first frame reach the panel before it lights up. */
     vTaskDelay(pdMS_TO_TICKS(150));

@@ -10,6 +10,7 @@ idf_component_register(
          "wifi/wifi_app.c"
          "bluetooth/bluetooth_app.c"
          "steps/steps_app.c"
+         "flight/flight_app.c"
          "sensors/sensors_app.c"
          "sysinfo/sysinfo_app.c"
          "recorder/recorder_app.c"

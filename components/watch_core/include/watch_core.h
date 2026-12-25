@@ -5,6 +5,7 @@
  *  - settings:    small values kept across reboots
  *  - time:        system time backed by the clock chip, with a time zone
  *  - power:       screen sleep, buttons, battery status
+ *  - GPS:         positions from the phone, and the flight worked out from them
  *  - fonts, colours and layout constants shared by all apps
  *
  * All app callbacks run in the LVGL task, so they may call lv_* freely. Code in any other task must wrap
@@ -243,6 +244,71 @@ void watch_sip_dtmf(char digit);     /* 0-9 * # during a call, for menus */
 int watch_sip_volume_get(void);      /* 0-100, saved */
 void watch_sip_volume_set(int percent);
 bool watch_sip_busy(void);           /* registered or in a call: the processor must not sleep */
+
+/* ---- GPS (from the phone) ------------------------------------------------ */
+
+/*
+ * The watch has no GPS of its own: a phone sends its position over Bluetooth. The link feeds the fixes in here
+ * and apps read them, together with the state of the flight that is worked out from them. All of this may be
+ * called from any task.
+ */
+typedef struct {
+    bool valid;
+    double lat, lon;   /* degrees */
+    float alt_m;       /* above sea level (or the phone's idea of it): only differences are used */
+    float speed_kmh, course_deg, accuracy_m; /* accuracy 0 = unknown */
+    int satellites;    /* 0 = unknown */
+    int64_t time_ms;   /* unix time in ms, from the fix */
+    int64_t age_ms;    /* since it was received; filled in by watch_gps_get() */
+} watch_gps_fix_t;
+
+void watch_gps_init(void); /* call at boot, after the other services */
+/* A new fix, about once a second. One without a position (`valid` false, or no altitude) is dropped. */
+void watch_gps_feed(const watch_gps_fix_t *fix);
+/* False when there is no fix from the last 5 seconds; `out` is then the last one there was (`valid` false if none). */
+bool watch_gps_get(watch_gps_fix_t *out);
+/* An app wants positions (true) or is done with them (false); calls are counted, so pair them. */
+void watch_gps_request(bool on);
+/* Whether the phone should send positions: an app asked for them, or a flight is going on. */
+bool watch_gps_wanted(void);
+/* Feeds a made-up flight, over and over, for testing without a phone. Real fixes are dropped meanwhile.
+   Switching it on or off resets the flight. */
+void watch_gps_simulate(bool on);
+bool watch_gps_simulated(void);
+
+typedef enum {
+    WATCH_FLIGHT_GROUND, /* waiting for a takeoff: faster than 12 km/h for 5 s, or watch_flight_set_takeoff() */
+    WATCH_FLIGHT_FLYING,
+    WATCH_FLIGHT_LANDED, /* the totals stay until the next takeoff or watch_flight_reset() */
+} watch_flight_phase_t;
+
+typedef struct {
+    watch_flight_phase_t phase;
+    float height_m;       /* above the takeoff point, filtered */
+    float climb_ms;       /* m/s, positive = up, filtered */
+    float course_deg;     /* direction of travel; keeps its value when standing still */
+    uint32_t time_s;      /* flight time */
+    float max_height_m, max_speed_kmh, distance_m;
+    /* The takeoff point. Only when the phase is not WATCH_FLIGHT_GROUND. */
+    double takeoff_lat, takeoff_lon;
+    float takeoff_alt_m;
+    float home_m, home_deg; /* straight distance and bearing back to it */
+} watch_flight_t;
+
+typedef struct {
+    double lat, lon;
+    float height_m; /* above the takeoff point */
+} watch_track_point_t;
+
+void watch_flight_get(watch_flight_t *out);
+/* Makes the present position the takeoff point. On the ground this starts the flight; in the air only the point and
+   the height reference move. False without a recent fix. */
+bool watch_flight_set_takeoff(void);
+/* Forgets the flight and waits for the next takeoff. A flight that was going on is saved first. */
+void watch_flight_reset(void);
+/* The track of the flight, oldest point first; returns the number written. A track of more than `max` points is
+   thinned out evenly. After a landing or a reset it is also written to /sdcard/flights/ as a GPX file. */
+int watch_flight_track(watch_track_point_t *out, int max);
 
 /* ---- Power, screen and buttons ----------------------------------------- */
 

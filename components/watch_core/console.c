@@ -529,6 +529,46 @@ static int cmd_sip(int argc, char **argv)
     return 0;
 }
 
+static int cmd_gps(int argc, char **argv)
+{
+    const char *what = argc > 1 ? argv[1] : "";
+    if (argc > 2 && !strcmp(what, "sim") && (!strcmp(argv[2], "on") || !strcmp(argv[2], "off"))) {
+        watch_gps_simulate(!strcmp(argv[2], "on"));
+    } else if (argc > 6 && !strcmp(what, "feed")) {
+        if (watch_gps_simulated()) {
+            printf("the simulator is on: gps sim off first\n");
+            return 1;
+        }
+        const watch_gps_fix_t fix = {
+            .valid = true, .lat = atof(argv[2]), .lon = atof(argv[3]), .alt_m = atof(argv[4]),
+            .speed_kmh = atof(argv[5]), .course_deg = atof(argv[6]), .accuracy_m = 5,
+            .time_ms = (int64_t)time(NULL) * 1000,
+        };
+        watch_gps_feed(&fix);
+    } else if (argc > 1) {
+        printf("usage: gps [sim on|off|feed <lat> <lon> <alt> <speed_kmh> <course>]\n");
+        return 1;
+    }
+    watch_gps_fix_t fix;
+    bool fresh = watch_gps_get(&fix);
+    printf("gps %s, %swanted, simulator %s\n", fresh ? "ok" : fix.valid ? "stale" : "no fix",
+           watch_gps_wanted() ? "" : "not ", watch_gps_simulated() ? "on" : "off");
+    if (fix.valid) {
+        printf("fix %.6f %.6f alt %.1f m, %.1f km/h, course %.0f, accuracy %.0f m, %d satellites, %lld ms old\n", fix.lat,
+               fix.lon, fix.alt_m, fix.speed_kmh, fix.course_deg, fix.accuracy_m, fix.satellites, (long long)fix.age_ms);
+    }
+    static const char *const phases[] = {"on the ground", "flying", "landed"};
+    watch_flight_t f;
+    watch_flight_get(&f);
+    printf("flight: %s, %u s, height %.1f m (max %.1f), climb %.1f m/s, max %.1f km/h, %.0f m flown\n", phases[f.phase],
+           (unsigned)f.time_s, f.height_m, f.max_height_m, f.climb_ms, f.max_speed_kmh, f.distance_m);
+    if (f.phase != WATCH_FLIGHT_GROUND) {
+        printf("takeoff %.6f %.6f alt %.1f m: %.0f m away, bearing %.0f\n", f.takeoff_lat, f.takeoff_lon, f.takeoff_alt_m,
+               f.home_m, f.home_deg);
+    }
+    return 0;
+}
+
 static int cmd_vibrate(int argc, char **argv)
 {
     int ms = argc > 1 ? atoi(argv[1]) : 500;
@@ -581,6 +621,7 @@ void watch_console_start(void)
         {.command = "mem", .help = "Memory and tasks: free and lowest-ever heap, stack left and CPU share per task", .func = cmd_mem},
         {.command = "bt", .help = "Bluetooth: bt [on|off|key play|next|prev|up|down|mute|stop]; no args shows status", .func = cmd_bt},
         {.command = "sip", .help = "Phone: sip [set <server> <user> <password>|on|off|call <number>|answer|hangup|dtmf <digits>|mute on|off|vol <0-100>|stats]", .func = cmd_sip},
+        {.command = "gps", .help = "Position and flight: gps [sim on|off|feed <lat> <lon> <alt> <speed_kmh> <course>]", .func = cmd_gps},
         {.command = "vibrate", .help = "Run the motor: vibrate [ms]", .func = cmd_vibrate},
         {.command = "sleep", .help = "Test processor sleep: sleep [seconds]", .func = cmd_sleep},
         {.command = "poweroff", .help = "Switch the watch off", .func = cmd_poweroff},

@@ -22,7 +22,7 @@ that later grows into a private app store.
   The chosen face is remembered.
 - **Quick settings**, pulled down from the top: Wi-Fi and Bluetooth on/off, keep the screen on, flashlight,
   theme, settings and brightness, with the date, battery and connection status.
-- **Apps:** Stopwatch (laps), Timer (countdown), Alarms (four, with repeat days), Steps, Wi-Fi, Calculator,
+- **Apps:** Stopwatch (laps), Timer (countdown), Alarms (four, with repeat days), Steps, Flight, Wi-Fi, Calculator,
   Calendar, Flashlight, Breathe, Metronome, Dice, Tilt, Voice recorder, Audio, Sensors & I/O, Hardware info,
   Settings. Swipe left or right to go from app to app, or open the list by pulling up from the bottom edge
   or pressing the lower button.
@@ -42,6 +42,10 @@ that later grows into a private app store.
   breath in and out.
 - **Metronome:** 30-240 BPM with clicks, vibration or both; tap the number to set the tempo by tapping.
 - **Dice:** one or two dice; shake your wrist or tap to roll.
+- **Flight:** an instrument for paramotor flights: ground speed, height above the takeoff, climb rate and flight
+  time; the track with the way back to the takeoff; a summary. Swipe up or down or tap the dots to change page.
+  It needs positions from a phone (the watch has no GPS); `gps sim on` on the console feeds a made-up flight.
+  Tracks are saved as GPX files in `flights/` on the SD card.
 - **Tilt:** a small game: tilt your wrist to roll a marble to the green dots, away from the red rings.
 - **Timer and alarms** keep running whatever app is open or while asleep; when one fires it shows a full-screen
   alert and buzzes the vibration motor until dismissed.
@@ -116,7 +120,7 @@ To go back to Waveshare's firmware, write the backup:
 | `main/` | Boot order |
 | `components/board/` | Everything that knows a pin or a chip: display, touch, power chip, clock chip, buttons |
 | `components/watch_core/` | App manager, settings, themes, time, screen/buttons/sleep, steps, Wi-Fi, timer & alarms, fonts, USB console |
-| `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `panel/` (quick settings), `stopwatch/`, `timer/`, `alarms/`, `steps/`, `wifi/`, `bluetooth/`, `phone/`, `calculator/`, `calendar/`, `flashlight/`, `breathe/`, `metronome/`, `dice/`, `tilt/`, `recorder/`, `audio/`, `sensors/`, `sysinfo/`, `settings/` |
+| `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `panel/` (quick settings), `stopwatch/`, `timer/`, `alarms/`, `steps/`, `flight/`, `wifi/`, `bluetooth/`, `phone/`, `calculator/`, `calendar/`, `flashlight/`, `breathe/`, `metronome/`, `dice/`, `tilt/`, `recorder/`, `audio/`, `sensors/`, `sysinfo/`, `settings/` |
 | `tools/` | `env.sh` (build environment), `watch.py` (talk to the watch over USB) |
 | `docs/hardware.md` | Pin map, chips and known traps |
 | `backups/` | Factory firmware images (not in git) |
