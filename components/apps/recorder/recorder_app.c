@@ -384,7 +384,7 @@ static void build_list_view(lv_obj_t *parent)
     s_list = lv_list_create(s_list_view);
     lv_obj_set_size(s_list, BOARD_LCD_H_RES - 2 * WATCH_SAFE_PAD_X, 250);
     lv_obj_align(s_list, LV_ALIGN_TOP_MID, 0, WATCH_SAFE_PAD_Y + 30);
-    lv_obj_set_style_bg_color(s_list, WATCH_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(s_list, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(s_list, 0, 0);
     lv_obj_set_style_pad_row(s_list, 6, 0);
 

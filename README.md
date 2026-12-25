@@ -19,8 +19,14 @@ that later grows into a private app store.
 - **Apps:** Stopwatch (laps), Timer (countdown), Alarms (four, with repeat days), Steps, Wi-Fi, Calculator,
   Calendar, Flashlight, Breathe, Metronome, Dice, Tilt, Voice recorder, Audio, Sensors & I/O, Hardware info,
   Settings. Open the list by swiping up on the clock or pressing the lower button.
-- **Default package:** every app above is built in and listed. Settings > Apps shown switches single apps out
-  of the list (and back in); the choice is remembered.
+- **Default package:** the firmware ships with every app above, seven themes and four backgrounds built in;
+  nothing needs installing. Out of the box all apps are listed, the theme is Ember and the background is Black.
+- **Apps shown:** Settings > Apps shown switches single apps out of the list (and back in).
+- **Themes:** Settings > Theme cycles the accent colour used by the clock faces and every app: Ember (orange),
+  Ocean, Mint, Rose, Violet, Gold, Mono.
+- **Backgrounds:** Settings > Background cycles Black, Glow (the theme colour rising from the bottom), Dawn
+  (from the top) and Tint (a dark wash of the theme colour). Black keeps the AMOLED pixels off and uses the
+  least power.
 - **Calculator:** works left to right; percent, sign change and backspace.
 - **Calendar:** month view with week numbers; swipe up or down for the next or previous month, tap the title
   for today.
@@ -85,7 +91,7 @@ To go back to Waveshare's firmware, write the backup:
 |---|---|
 | `main/` | Boot order |
 | `components/board/` | Everything that knows a pin or a chip: display, touch, power chip, clock chip, buttons |
-| `components/watch_core/` | App manager, settings, time, screen/buttons/sleep, steps, Wi-Fi, timer & alarms, fonts, USB console |
+| `components/watch_core/` | App manager, settings, themes, time, screen/buttons/sleep, steps, Wi-Fi, timer & alarms, fonts, USB console |
 | `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `stopwatch/`, `timer/`, `alarms/`, `steps/`, `wifi/`, `calculator/`, `calendar/`, `flashlight/`, `breathe/`, `metronome/`, `dice/`, `tilt/`, `recorder/`, `audio/`, `sensors/`, `sysinfo/`, `settings/` |
 | `tools/` | `env.sh` (build environment), `watch.py` (talk to the watch over USB) |
 | `docs/hardware.md` | Pin map, chips and known traps |
@@ -97,5 +103,8 @@ To go back to Waveshare's firmware, write the backup:
   list in `clock_app.c` and to `components/apps/CMakeLists.txt`.
 - **An app:** write it in its own folder following `stopwatch/stopwatch_app.c`, add it to
   `components/apps/CMakeLists.txt` and register it in `components/apps/apps.c`.
+- **A theme or background:** add a line to the table at the top of `components/watch_core/theme.c`.
+  Apps take their colours from `WATCH_COLOR_ACCENT` and `WATCH_COLOR_SURFACE`, so they follow the theme
+  without further work.
 
 The font is Montserrat (SIL Open Font License, see `assets/fonts/OFL.txt`).

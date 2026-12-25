@@ -120,17 +120,16 @@ static void gesture_cb(lv_event_t *e)
     }
 }
 
-static void open(const watch_app_t *app)
+static void open(const watch_app_t *app, bool again)
 {
-    if (app == s_current) {
+    if (app == s_current && !again) {
         return;
     }
     if (s_current && s_current->destroy) {
         s_current->destroy();
     }
     lv_obj_t *screen = lv_obj_create(NULL);
-    lv_obj_set_style_bg_color(screen, WATCH_COLOR_BG, 0);
-    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+    watch_bg_apply(screen);
     lv_obj_set_style_text_color(screen, WATCH_COLOR_TEXT, 0);
     lv_obj_remove_flag(screen, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(screen, gesture_cb, LV_EVENT_GESTURE, NULL);
@@ -153,14 +152,21 @@ bool app_manager_launch(const char *id)
         ESP_LOGW(TAG, "no app called %s", id);
         return false;
     }
-    open(app);
+    open(app, false);
     return true;
 }
 
 void app_manager_home(void)
 {
     if (s_home) {
-        open(s_home);
+        open(s_home, false);
+    }
+}
+
+void app_manager_reload(void)
+{
+    if (s_current) {
+        open(s_current, true);
     }
 }
 

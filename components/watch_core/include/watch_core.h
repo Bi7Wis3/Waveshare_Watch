@@ -48,6 +48,8 @@ void app_manager_register(const watch_app_t *app);
 void app_manager_start(const char *home_id);
 bool app_manager_launch(const char *id);
 void app_manager_home(void);
+/* Builds the open app's screen again, for example after the theme changed. */
+void app_manager_reload(void);
 /* Handles a swipe as if the user made it. Returns true if something reacted. */
 bool app_manager_gesture(lv_dir_t dir);
 const watch_app_t *app_manager_current(void);
@@ -223,12 +225,29 @@ void watch_alerts_time_changed(void);
 
 /* ---- Look -------------------------------------------------------------- */
 
+/* For panels that cover the screen. An app's own screen already has the chosen background: leave it alone. */
 #define WATCH_COLOR_BG lv_color_black() /* pure black: AMOLED pixels are off, and dark greys shimmer */
 #define WATCH_COLOR_TEXT lv_color_white()
 #define WATCH_COLOR_DIM lv_color_hex(0x9AA0A6)
-#define WATCH_COLOR_ACCENT lv_color_hex(0xFF8A00)
+#define WATCH_COLOR_ACCENT watch_color_accent() /* follows the theme */
 #define WATCH_COLOR_GOOD lv_color_hex(0x35D07F)
-#define WATCH_COLOR_SURFACE lv_color_hex(0x202124)
+#define WATCH_COLOR_SURFACE watch_color_surface() /* follows the theme */
+
+/* Themes set the accent and surface colours; backgrounds fill every app's screen. Both are picked in Settings
+   and saved. Apps read the colours when they build their screen, so a change shows after
+   app_manager_reload() or when the next app opens. */
+int watch_theme_count(void);
+const char *watch_theme_name(int index);
+int watch_theme_get(void);
+void watch_theme_set(int index);
+int watch_bg_count(void);
+const char *watch_bg_name(int index);
+int watch_bg_get(void);
+void watch_bg_set(int index);
+/* Paints the chosen background on a screen. The app manager does this for every app. */
+void watch_bg_apply(lv_obj_t *screen);
+lv_color_t watch_color_accent(void);
+lv_color_t watch_color_surface(void);
 
 /* Keep text and controls this far from the edges: the corners of the glass are round. */
 #define WATCH_SAFE_PAD_X 28

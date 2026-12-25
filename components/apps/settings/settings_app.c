@@ -8,6 +8,7 @@ static const int s_timeouts[] = {10, 15, 30, 60, 120, 300, 0}; /* 0 = never turn
 
 static lv_obj_t *s_timeout_label;
 static lv_obj_t *s_tz_label;
+static int s_keep_scroll; /* where the page was before it was rebuilt in new colours */
 static lv_obj_t *s_page, *s_apps_page; /* the settings, and the list of apps over it */
 
 static void brightness_cb(lv_event_t *e)
@@ -52,6 +53,25 @@ static void tz_cb(lv_event_t *e)
     int i = watch_tz_current_index();
     watch_tz_set_index((i + 1) % watch_tz_count()); /* -1 wraps to 0 */
     show_tz();
+}
+
+/* The screen is built again in the new colours, at the same place in the list. */
+static void repaint(void)
+{
+    s_keep_scroll = lv_obj_get_scroll_y(s_page);
+    app_manager_reload();
+}
+
+static void theme_cb(lv_event_t *e)
+{
+    watch_theme_set((watch_theme_get() + 1) % watch_theme_count());
+    repaint();
+}
+
+static void bg_cb(lv_event_t *e)
+{
+    watch_bg_set((watch_bg_get() + 1) % watch_bg_count());
+    repaint();
 }
 
 static void wifi_cb(lv_event_t *e)
@@ -177,6 +197,11 @@ static void create(lv_obj_t *screen)
     s_tz_label = pill(page, WATCH_COLOR_SURFACE, tz_cb, LV_EVENT_CLICKED);
     show_tz();
 
+    lv_label_set_text_fmt(pill(page, WATCH_COLOR_SURFACE, theme_cb, LV_EVENT_CLICKED), "Theme: %s",
+                          watch_theme_name(watch_theme_get()));
+    lv_label_set_text_fmt(pill(page, WATCH_COLOR_SURFACE, bg_cb, LV_EVENT_CLICKED), "Background: %s",
+                          watch_bg_name(watch_bg_get()));
+
     lv_label_set_text(pill(page, WATCH_COLOR_SURFACE, wifi_cb, LV_EVENT_CLICKED), LV_SYMBOL_WIFI "  Wi-Fi");
     lv_label_set_text(pill(page, WATCH_COLOR_SURFACE, apps_cb, LV_EVENT_CLICKED), LV_SYMBOL_LIST "  Apps shown");
 
@@ -192,6 +217,12 @@ static void create(lv_obj_t *screen)
                           wifi.state == WATCH_WIFI_CONNECTED ? wifi.ip : "off");
 
     lv_label_set_text(pill(page, lv_color_hex(0xD93025), poweroff_cb, LV_EVENT_LONG_PRESSED), "Hold to power off");
+
+    if (s_keep_scroll) {
+        lv_obj_update_layout(page);
+        lv_obj_scroll_to_y(page, s_keep_scroll, LV_ANIM_OFF);
+        s_keep_scroll = 0;
+    }
 }
 
 static void destroy(void)

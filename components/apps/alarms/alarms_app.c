@@ -147,7 +147,7 @@ static lv_obj_t *roller(lv_obj_t *parent, int count)
     lv_obj_set_style_text_font(r, watch_font(40), LV_PART_SELECTED);
     lv_roller_set_visible_row_count(r, 3); /* after the font: the height is worked out from it */
     lv_obj_set_style_text_color(r, WATCH_COLOR_DIM, 0);
-    lv_obj_set_style_bg_color(r, WATCH_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(r, 0, 0);
     lv_obj_set_style_text_color(r, WATCH_COLOR_TEXT, LV_PART_SELECTED);
     lv_obj_set_style_bg_color(r, WATCH_COLOR_SURFACE, LV_PART_SELECTED);

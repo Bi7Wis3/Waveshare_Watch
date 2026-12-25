@@ -122,7 +122,7 @@ static void create(lv_obj_t *screen)
     lv_chart_set_range(s_chart, LV_CHART_AXIS_PRIMARY_Y, -1200, 1200);
     lv_chart_set_update_mode(s_chart, LV_CHART_UPDATE_MODE_SHIFT);
     lv_chart_set_div_line_count(s_chart, 3, 0);
-    lv_obj_set_style_bg_color(s_chart, WATCH_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(s_chart, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(s_chart, 0, 0);
     lv_obj_set_style_line_color(s_chart, WATCH_COLOR_SURFACE, LV_PART_MAIN);
     lv_obj_set_style_size(s_chart, 0, 0, LV_PART_INDICATOR); /* no point markers */

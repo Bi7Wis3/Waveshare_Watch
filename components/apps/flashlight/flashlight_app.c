@@ -130,6 +130,7 @@ static void create(lv_obj_t *screen)
 
     /* The screen itself is the light and the button, so swipes need no bubbling. */
     s_screen = screen;
+    lv_obj_set_style_bg_grad_dir(screen, LV_GRAD_DIR_NONE, 0); /* a plain colour, whatever the background is */
     lv_obj_add_flag(screen, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(screen, tap_cb, LV_EVENT_CLICKED, NULL);
 

@@ -106,6 +106,24 @@ static int cmd_swipe(int argc, char **argv)
     return 0;
 }
 
+static int cmd_theme(int argc, char **argv)
+{
+    board_lvgl_lock(0);
+    if (argc > 1) {
+        watch_theme_set(atoi(argv[1]));
+    }
+    if (argc > 2) {
+        watch_bg_set(atoi(argv[2]));
+    }
+    if (argc > 1) {
+        app_manager_reload();
+    }
+    board_lvgl_unlock();
+    printf("theme %d %s, background %d %s\n", watch_theme_get(), watch_theme_name(watch_theme_get()), watch_bg_get(),
+           watch_bg_name(watch_bg_get()));
+    return 0;
+}
+
 /* Clicks whatever is under the point, as a finger would. */
 static int cmd_tap(int argc, char **argv)
 {
@@ -392,6 +410,7 @@ void watch_console_start(void)
         {.command = "shot", .help = "Dump a screenshot (use tools/watch.py shot)", .func = cmd_shot},
         {.command = "app", .help = "List apps, or open one: app <id>", .func = cmd_app},
         {.command = "swipe", .help = "Simulate a swipe: swipe left|right|up|down", .func = cmd_swipe},
+        {.command = "theme", .help = "Show or set the look: theme [<theme 0-6> [<background 0-3>]]", .func = cmd_theme},
         {.command = "tap", .help = "Simulate a tap: tap <x> <y>", .func = cmd_tap},
         {.command = "button", .help = "Simulate a button press: button boot|pwr", .func = cmd_button},
         {.command = "screen", .help = "screen [on|off|timeout <s>|brightness <10-255>]", .func = cmd_screen},
