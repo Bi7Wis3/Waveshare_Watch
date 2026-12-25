@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 #include "esp_log.h"
 #include "watch_core.h"
@@ -39,6 +40,46 @@ const watch_app_t *app_manager_current(void)
 bool app_manager_is_home(void)
 {
     return s_current == s_home;
+}
+
+/* The ids of the apps switched off in Settings, each wrapped in commas: ",dice,tilt,". */
+#define OFF_KEY "apps_off"
+static char s_off[MAX_APPS * 16];
+static bool s_off_loaded;
+
+static char *off_entry(const watch_app_t *app, char needle[20])
+{
+    if (!s_off_loaded) {
+        settings_get_str(OFF_KEY, s_off, sizeof(s_off), "");
+        s_off_loaded = true;
+    }
+    snprintf(needle, 20, ",%s,", app->id);
+    return strstr(s_off, needle);
+}
+
+bool app_manager_listed(const watch_app_t *app)
+{
+    char needle[20];
+    return !app->hidden && !off_entry(app, needle);
+}
+
+void app_manager_set_listed(const watch_app_t *app, bool listed)
+{
+    char needle[20];
+    char *at = off_entry(app, needle);
+    if (listed == !at) {
+        return;
+    }
+    if (listed) {
+        /* Keep one of the two commas for the neighbours. */
+        memmove(at, at + strlen(needle) - 1, strlen(at + strlen(needle) - 1) + 1);
+        if (strcmp(s_off, ",") == 0) {
+            s_off[0] = 0;
+        }
+    } else if (strlen(s_off) + strlen(needle) < sizeof(s_off)) {
+        strcat(s_off, s_off[0] ? needle + 1 : needle);
+    }
+    settings_set_str(OFF_KEY, s_off);
 }
 
 static const watch_app_t *find(const char *id)

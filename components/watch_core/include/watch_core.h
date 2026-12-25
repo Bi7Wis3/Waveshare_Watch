@@ -53,6 +53,10 @@ bool app_manager_gesture(lv_dir_t dir);
 const watch_app_t *app_manager_current(void);
 bool app_manager_is_home(void);
 size_t app_manager_count(void);
+/* Whether the user wants the app in the launcher (chosen in Settings, saved across reboots). Apps marked
+   `hidden` are never listed whatever this says. A switched-off app can still be opened by its id. */
+bool app_manager_listed(const watch_app_t *app);
+void app_manager_set_listed(const watch_app_t *app, bool listed);
 const watch_app_t *app_manager_get(size_t index);
 
 /* ---- Settings ---------------------------------------------------------- */

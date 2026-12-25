@@ -26,7 +26,7 @@ static void create(lv_obj_t *screen)
 
     for (size_t i = 0; i < app_manager_count(); i++) {
         const watch_app_t *app = app_manager_get(i);
-        if (app->hidden) {
+        if (!app_manager_listed(app)) {
             continue;
         }
         lv_obj_t *row = lv_button_create(list);

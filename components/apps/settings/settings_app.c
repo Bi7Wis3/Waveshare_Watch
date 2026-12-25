@@ -1,4 +1,4 @@
-/* Settings: brightness, screen timeout, device information, power off. */
+/* Settings: brightness, screen timeout, which apps are listed, device information, power off. */
 #include <stdio.h>
 #include "esp_app_desc.h"
 #include "watch_core.h"
@@ -8,6 +8,7 @@ static const int s_timeouts[] = {10, 15, 30, 60, 120, 300, 0}; /* 0 = never turn
 
 static lv_obj_t *s_timeout_label;
 static lv_obj_t *s_tz_label;
+static lv_obj_t *s_page, *s_apps_page; /* the settings, and the list of apps over it */
 
 static void brightness_cb(lv_event_t *e)
 {
@@ -58,6 +59,77 @@ static void wifi_cb(lv_event_t *e)
     app_manager_launch("wifi");
 }
 
+static lv_obj_t *page_create(lv_obj_t *screen, const char *title_text)
+{
+    lv_obj_t *page = lv_obj_create(screen);
+    lv_obj_remove_style_all(page);
+    lv_obj_set_size(page, lv_pct(100), lv_pct(100));
+    lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(page, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_top(page, WATCH_SAFE_PAD_Y - 14, 0);
+    lv_obj_set_style_pad_bottom(page, WATCH_SAFE_PAD_Y + 20, 0);
+    lv_obj_set_style_pad_row(page, 18, 0);
+    lv_obj_set_scroll_dir(page, LV_DIR_VER);
+
+    lv_obj_t *title = lv_label_create(page);
+    lv_label_set_text(title, title_text);
+    lv_obj_set_style_text_font(title, watch_font(28), 0);
+    lv_obj_set_style_text_color(title, WATCH_COLOR_DIM, 0);
+    return page;
+}
+
+/* The whole row is the button; the switch only shows the state. */
+static void app_row_cb(lv_event_t *e)
+{
+    const watch_app_t *app = lv_event_get_user_data(e);
+    lv_obj_t *sw = lv_obj_get_child(lv_event_get_target(e), 1);
+    bool listed = !app_manager_listed(app);
+    app_manager_set_listed(app, listed);
+    lv_obj_set_state(sw, LV_STATE_CHECKED, listed);
+}
+
+static void apps_close(void)
+{
+    if (s_apps_page) {
+        lv_obj_delete_async(s_apps_page); /* it may be handling the swipe right now */
+        s_apps_page = NULL;
+        lv_obj_remove_flag(s_page, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void apps_cb(lv_event_t *e)
+{
+    lv_obj_add_flag(s_page, LV_OBJ_FLAG_HIDDEN);
+    s_apps_page = page_create(lv_obj_get_parent(s_page), "Apps shown");
+    lv_obj_set_style_pad_row(s_apps_page, 12, 0);
+
+    for (size_t i = 0; i < app_manager_count(); i++) {
+        const watch_app_t *app = app_manager_get(i);
+        if (app->hidden || app == app_manager_current()) {
+            continue; /* Settings itself always stays in the list */
+        }
+        lv_obj_t *row = lv_button_create(s_apps_page);
+        lv_obj_set_size(row, BOARD_LCD_H_RES - 2 * WATCH_SAFE_PAD_X, 72);
+        lv_obj_set_style_radius(row, 36, 0);
+        lv_obj_set_style_bg_color(row, WATCH_COLOR_SURFACE, 0);
+        lv_obj_set_style_shadow_width(row, 0, 0);
+        lv_obj_add_event_cb(row, app_row_cb, LV_EVENT_CLICKED, (void *)app);
+
+        lv_obj_t *name = lv_label_create(row);
+        lv_label_set_text(name, app->name);
+        lv_obj_set_style_text_font(name, watch_font(20), 0);
+        lv_obj_align(name, LV_ALIGN_LEFT_MID, 8, 0);
+
+        lv_obj_t *sw = lv_switch_create(row);
+        lv_obj_set_size(sw, 64, 36);
+        lv_obj_align(sw, LV_ALIGN_RIGHT_MID, -2, 0);
+        lv_obj_remove_flag(sw, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_color(sw, lv_color_hex(0x5F6368), LV_PART_MAIN);
+        lv_obj_set_style_bg_color(sw, WATCH_COLOR_ACCENT, LV_PART_INDICATOR | LV_STATE_CHECKED);
+        lv_obj_set_state(sw, LV_STATE_CHECKED, app_manager_listed(app));
+    }
+}
+
 static void poweroff_cb(lv_event_t *e)
 {
     board_power_off();
@@ -79,20 +151,7 @@ static lv_obj_t *pill(lv_obj_t *parent, lv_color_t color, lv_event_cb_t cb, lv_e
 
 static void create(lv_obj_t *screen)
 {
-    lv_obj_t *page = lv_obj_create(screen);
-    lv_obj_remove_style_all(page);
-    lv_obj_set_size(page, lv_pct(100), lv_pct(100));
-    lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(page, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_top(page, WATCH_SAFE_PAD_Y - 14, 0);
-    lv_obj_set_style_pad_bottom(page, WATCH_SAFE_PAD_Y + 20, 0);
-    lv_obj_set_style_pad_row(page, 18, 0);
-    lv_obj_set_scroll_dir(page, LV_DIR_VER);
-
-    lv_obj_t *title = lv_label_create(page);
-    lv_label_set_text(title, "Settings");
-    lv_obj_set_style_text_font(title, watch_font(28), 0);
-    lv_obj_set_style_text_color(title, WATCH_COLOR_DIM, 0);
+    lv_obj_t *page = s_page = page_create(screen, "Settings");
 
     lv_obj_t *caption = lv_label_create(page);
     lv_label_set_text(caption, "Brightness");
@@ -119,6 +178,7 @@ static void create(lv_obj_t *screen)
     show_tz();
 
     lv_label_set_text(pill(page, WATCH_COLOR_SURFACE, wifi_cb, LV_EVENT_CLICKED), LV_SYMBOL_WIFI "  Wi-Fi");
+    lv_label_set_text(pill(page, WATCH_COLOR_SURFACE, apps_cb, LV_EVENT_CLICKED), LV_SYMBOL_LIST "  Apps shown");
 
     const board_power_status_t *power = watch_power_status();
     lv_obj_t *info = lv_label_create(page);
@@ -138,6 +198,22 @@ static void destroy(void)
 {
     s_timeout_label = NULL;
     s_tz_label = NULL;
+    s_page = s_apps_page = NULL;
+}
+
+/* A swipe right or a button press in the app list steps back to the settings first. */
+static bool on_gesture(lv_dir_t dir)
+{
+    if (dir != LV_DIR_RIGHT || !s_apps_page) {
+        return false;
+    }
+    apps_close();
+    return true;
+}
+
+static bool on_button(board_button_t button)
+{
+    return on_gesture(LV_DIR_RIGHT);
 }
 
 const watch_app_t settings_app = {
@@ -146,4 +222,6 @@ const watch_app_t settings_app = {
     .icon = LV_SYMBOL_SETTINGS,
     .create = create,
     .destroy = destroy,
+    .on_gesture = on_gesture,
+    .on_button = on_button,
 };

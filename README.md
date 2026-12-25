@@ -19,6 +19,8 @@ that later grows into a private app store.
 - **Apps:** Stopwatch (laps), Timer (countdown), Alarms (four, with repeat days), Steps, Wi-Fi, Calculator,
   Calendar, Flashlight, Breathe, Metronome, Dice, Tilt, Voice recorder, Audio, Sensors & I/O, Hardware info,
   Settings. Open the list by swiping up on the clock or pressing the lower button.
+- **Default package:** every app above is built in and listed. Settings > Apps shown switches single apps out
+  of the list (and back in); the choice is remembered.
 - **Calculator:** works left to right; percent, sign change and backspace.
 - **Calendar:** month view with week numbers; swipe up or down for the next or previous month, tap the title
   for today.
