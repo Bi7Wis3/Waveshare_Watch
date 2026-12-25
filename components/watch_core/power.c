@@ -160,6 +160,9 @@ static void sleep_if_idle(void)
     if (watch_bt_radio_busy() && !forced) {
         return; /* sleep would break the Bluetooth link */
     }
+    if (watch_sip_busy() && !forced) {
+        return; /* asleep, the phone cannot ring */
+    }
     if (esp_timer_get_time() - s_dark_since_us < SLEEP_SETTLE_US) {
         return;
     }

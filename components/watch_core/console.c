@@ -10,6 +10,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "mbedtls/base64.h"
+#include "sip_service.h"
 #include "watch_core.h"
 
 static int cmd_time(int argc, char **argv)
@@ -426,6 +427,51 @@ static int cmd_bt(int argc, char **argv)
     return 0;
 }
 
+static int cmd_sip(int argc, char **argv)
+{
+    const char *what = argc > 1 ? argv[1] : "";
+    if (argc > 4 && !strcmp(what, "set")) {
+        watch_sip_set_account(argv[2], argv[3], argv[4]);
+    } else if (!strcmp(what, "on") || !strcmp(what, "off")) {
+        watch_sip_set_enabled(!strcmp(what, "on"));
+    } else if (argc > 2 && !strcmp(what, "call")) {
+        esp_err_t err = watch_sip_call(argv[2]);
+        if (err != ESP_OK) {
+            printf("cannot call: %s\n", err == ESP_ERR_INVALID_STATE ? "not registered or already in a call" : "bad number");
+            return 1;
+        }
+    } else if (!strcmp(what, "answer")) {
+        watch_sip_answer();
+    } else if (!strcmp(what, "hangup")) {
+        watch_sip_hangup();
+    } else if (argc > 2 && !strcmp(what, "dtmf")) {
+        for (const char *digit = argv[2]; *digit; digit++) {
+            watch_sip_dtmf(*digit);
+        }
+    } else if (argc > 2 && !strcmp(what, "mute")) {
+        watch_sip_set_muted(!strcmp(argv[2], "on"));
+    } else if (argc > 2 && !strcmp(what, "vol")) {
+        watch_sip_volume_set(atoi(argv[2]));
+    } else if (!strcmp(what, "stats")) {
+        watch_sip_print_stats();
+        return 0;
+    } else if (argc > 1) {
+        printf("usage: sip [set <server> <user> <password>|on|off|call <number>|answer|hangup|dtmf <digits>|"
+               "mute on|off|vol <0-100>|stats]\n");
+        return 1;
+    }
+    static const char *const regs[] = {"off", "no account", "no network", "registering", "ready", "failed"};
+    static const char *const calls[] = {"idle", "dialing", "ringing", "incoming", "active", "ended"};
+    watch_sip_status_t st;
+    watch_sip_get_status(&st);
+    char server[80], user[64];
+    watch_sip_get_account(server, sizeof(server), user, sizeof(user));
+    printf("sip %s account=%s@%s call=%s %s peer=\"%s\" reason=\"%s\" talk=%u ms muted=%d vol=%d\n", regs[st.reg], user,
+           server, calls[st.call], st.outgoing ? "out" : "in", st.peer, st.reason, (unsigned)st.talk_ms, st.muted,
+           watch_sip_volume_get());
+    return 0;
+}
+
 static int cmd_vibrate(int argc, char **argv)
 {
     int ms = argc > 1 ? atoi(argv[1]) : 500;
@@ -476,6 +522,7 @@ void watch_console_start(void)
         {.command = "imu", .help = "Motion sensor: accel, gyro, temperature, steps", .func = cmd_imu},
         {.command = "wifi", .help = "wifi [set <ssid> [pass]|on|off|scan]; no args shows status", .func = cmd_wifi},
         {.command = "bt", .help = "Bluetooth: bt [on|off]; no args shows status", .func = cmd_bt},
+        {.command = "sip", .help = "Phone: sip [set <server> <user> <password>|on|off|call <number>|answer|hangup|dtmf <digits>|mute on|off|vol <0-100>|stats]", .func = cmd_sip},
         {.command = "vibrate", .help = "Run the motor: vibrate [ms]", .func = cmd_vibrate},
         {.command = "sleep", .help = "Test processor sleep: sleep [seconds]", .func = cmd_sleep},
         {.command = "poweroff", .help = "Switch the watch off", .func = cmd_poweroff},
