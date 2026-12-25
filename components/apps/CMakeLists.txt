@@ -3,6 +3,7 @@ idf_component_register(
          "clock/clock_app.c" "clock/face_digital.c" "clock/face_stack.c" "clock/face_analog.c" "clock/face_minimal.c" "clock/face_words.c"
          "launcher/launcher_app.c"
          "panel/panel_app.c"
+         "phone/phone_app.c"
          "stopwatch/stopwatch_app.c"
          "timer/timer_app.c"
          "alarms/alarms_app.c"

@@ -9,6 +9,7 @@ extern const watch_app_t timer_app;
 extern const watch_app_t alarms_app;
 extern const watch_app_t wifi_app;
 extern const watch_app_t steps_app;
+extern const watch_app_t phone_app;
 extern const watch_app_t bluetooth_app;
 extern const watch_app_t sensors_app;
 extern const watch_app_t sysinfo_app;
@@ -29,6 +30,7 @@ void apps_register_all(void)
     app_manager_register(&clock_app);
     app_manager_register(&launcher_app);
     app_manager_register(&panel_app);
+    app_manager_register(&phone_app);
     app_manager_register(&stopwatch_app);
     app_manager_register(&timer_app);
     app_manager_register(&alarms_app);

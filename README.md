@@ -58,6 +58,11 @@ that later grows into a private app store.
   so an app such as nRF Connect can read the battery level and set the clock. Some phones do not list it in
   their own Bluetooth settings; a scanner app does. While Bluetooth is on the processor does not sleep, which
   costs battery.
+- **Phone**: calls over Wi-Fi with a SIP account (from a VoIP provider or your own exchange): dial pad, incoming
+  calls with ring and buzz, mute, volume, keypad tones, recent numbers and contacts from `contacts.txt` on the
+  SD card. The account is typed in on the watch (Phone, list button, Account) or read from `sip.txt` on the
+  SD card. It is not a mobile phone: it needs Wi-Fi (a phone hotspot works) and cannot use the phone's own
+  number. `tools/sip_peer.py` is a small test exchange for a computer on the same network.
 - **USB console** for setting the time, screenshots and diagnostics.
 
 ## Using the watch
@@ -110,7 +115,7 @@ To go back to Waveshare's firmware, write the backup:
 | `main/` | Boot order |
 | `components/board/` | Everything that knows a pin or a chip: display, touch, power chip, clock chip, buttons |
 | `components/watch_core/` | App manager, settings, themes, time, screen/buttons/sleep, steps, Wi-Fi, timer & alarms, fonts, USB console |
-| `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `panel/` (quick settings), `stopwatch/`, `timer/`, `alarms/`, `steps/`, `wifi/`, `bluetooth/`, `calculator/`, `calendar/`, `flashlight/`, `breathe/`, `metronome/`, `dice/`, `tilt/`, `recorder/`, `audio/`, `sensors/`, `sysinfo/`, `settings/` |
+| `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `panel/` (quick settings), `stopwatch/`, `timer/`, `alarms/`, `steps/`, `wifi/`, `bluetooth/`, `phone/`, `calculator/`, `calendar/`, `flashlight/`, `breathe/`, `metronome/`, `dice/`, `tilt/`, `recorder/`, `audio/`, `sensors/`, `sysinfo/`, `settings/` |
 | `tools/` | `env.sh` (build environment), `watch.py` (talk to the watch over USB) |
 | `docs/hardware.md` | Pin map, chips and known traps |
 | `backups/` | Factory firmware images (not in git) |
