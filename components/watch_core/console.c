@@ -96,11 +96,11 @@ static int cmd_swipe(int argc, char **argv)
             : !strcmp(argv[1], "up") ? LV_DIR_TOP : !strcmp(argv[1], "down") ? LV_DIR_BOTTOM : LV_DIR_NONE;
     }
     if (dir == LV_DIR_NONE) {
-        printf("usage: swipe left|right|up|down\n");
+        printf("usage: swipe left|right|up|down [edge]\n");
         return 1;
     }
     board_lvgl_lock(0);
-    bool used = app_manager_gesture(dir);
+    bool used = app_manager_gesture_at(dir, argc > 2 && !strcmp(argv[2], "edge"));
     board_lvgl_unlock();
     printf("swipe %s\n", used ? "handled" : "ignored");
     return 0;
@@ -421,7 +421,7 @@ void watch_console_start(void)
         {.command = "tz", .help = "Show or set the time zone (POSIX TZ string)", .func = cmd_tz},
         {.command = "shot", .help = "Dump a screenshot (use tools/watch.py shot)", .func = cmd_shot},
         {.command = "app", .help = "List apps, or open one: app <id>", .func = cmd_app},
-        {.command = "swipe", .help = "Simulate a swipe: swipe left|right|up|down", .func = cmd_swipe},
+        {.command = "swipe", .help = "Simulate a swipe: swipe left|right|up|down [edge] (edge = from the screen edge)", .func = cmd_swipe},
         {.command = "theme", .help = "Show or set the look: theme [<theme 0-6> [<background 0-3>]]", .func = cmd_theme},
         {.command = "tap", .help = "Simulate a tap: tap <x> <y>", .func = cmd_tap},
         {.command = "button", .help = "Simulate a button press: button boot|pwr", .func = cmd_button},

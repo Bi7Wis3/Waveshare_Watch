@@ -52,6 +52,8 @@ void app_manager_home(void);
 void app_manager_reload(void);
 /* Handles a swipe as if the user made it. Returns true if something reacted. */
 bool app_manager_gesture(lv_dir_t dir);
+/* The same, for a swipe that began at the top or bottom edge of the screen (a pull on a menu). */
+bool app_manager_gesture_at(lv_dir_t dir, bool from_edge);
 const watch_app_t *app_manager_current(void);
 bool app_manager_is_home(void);
 size_t app_manager_count(void);

@@ -175,19 +175,14 @@ static void resume(void)
 static bool on_gesture(lv_dir_t dir)
 {
     if (s_picker) {
-        /* While the gallery is open, a swipe right (or up) closes it instead of changing the face. */
+        /* While the gallery is open, a swipe right (or up) closes it. */
         if (dir == LV_DIR_RIGHT || dir == LV_DIR_TOP) {
             close_picker();
             return true;
         }
         return true; /* swallow swipes so they do not fall through to the face underneath */
     }
-    if (dir != LV_DIR_LEFT && dir != LV_DIR_RIGHT) {
-        return false;
-    }
-    int step = dir == LV_DIR_LEFT ? 1 : FACE_COUNT - 1;
-    set_face((s_face + step) % FACE_COUNT);
-    return true;
+    return false; /* faces are chosen with a long press; swipes belong to the app manager */
 }
 
 const watch_app_t clock_app = {

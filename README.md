@@ -14,11 +14,14 @@ that later grows into a private app store.
 
 ## What works
 
-- **Clock** home screen with five faces (Digital, Minimal, Stack, Analog, Words); swipe left/right to change,
-  or long-press for a face picker. The chosen face is remembered.
+- **Clock** home screen with five faces (Digital, Minimal, Stack, Analog, Words); long-press to pick one.
+  The chosen face is remembered.
+- **Quick settings**, pulled down from the top: Wi-Fi and Bluetooth on/off, keep the screen on, flashlight,
+  theme, settings and brightness, with the date, battery and connection status.
 - **Apps:** Stopwatch (laps), Timer (countdown), Alarms (four, with repeat days), Steps, Wi-Fi, Calculator,
   Calendar, Flashlight, Breathe, Metronome, Dice, Tilt, Voice recorder, Audio, Sensors & I/O, Hardware info,
-  Settings. Open the list by swiping up on the clock or pressing the lower button.
+  Settings. Swipe left or right to go from app to app, or open the list by pulling up from the bottom edge
+  or pressing the lower button.
 - **Default package:** the firmware ships with every app above, seven themes and four backgrounds built in;
   nothing needs installing. Out of the box all apps are listed, the theme is Ember and the background is Black.
 - **Apps shown:** Settings > Apps shown switches single apps out of the list (and back in).
@@ -50,10 +53,13 @@ that later grows into a private app store.
 
 | Action | Result |
 |---|---|
-| Swipe left / right on the clock | Next / previous watch face |
+| Swipe left / right | Next / previous app, through all the apps shown in the list (the clock is the first) |
 | Long press on the clock | Pick a watch face |
-| Swipe up on the clock, or lower button | App list |
-| Swipe right in an app, or any button | Back to the clock (sub-screens step back first) |
+| Pull down from the top edge (anywhere on the clock) | Quick settings: Wi-Fi, Bluetooth, stay on, light, theme, settings, brightness |
+| Pull up from the bottom edge (anywhere on the clock) | App list, with Settings at the end |
+| Swipe up in the quick settings, sideways in either menu | Put the menu away |
+| Any button in an app | Back to the clock (sub-screens step back first) |
+| Lower button on the clock | App list |
 | Power button on the clock | Screen off |
 | Touch or any button while dark | Screen on |
 
@@ -92,7 +98,7 @@ To go back to Waveshare's firmware, write the backup:
 | `main/` | Boot order |
 | `components/board/` | Everything that knows a pin or a chip: display, touch, power chip, clock chip, buttons |
 | `components/watch_core/` | App manager, settings, themes, time, screen/buttons/sleep, steps, Wi-Fi, timer & alarms, fonts, USB console |
-| `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `stopwatch/`, `timer/`, `alarms/`, `steps/`, `wifi/`, `calculator/`, `calendar/`, `flashlight/`, `breathe/`, `metronome/`, `dice/`, `tilt/`, `recorder/`, `audio/`, `sensors/`, `sysinfo/`, `settings/` |
+| `components/apps/` | The apps: `clock/` (with its faces), `launcher/`, `panel/` (quick settings), `stopwatch/`, `timer/`, `alarms/`, `steps/`, `wifi/`, `calculator/`, `calendar/`, `flashlight/`, `breathe/`, `metronome/`, `dice/`, `tilt/`, `recorder/`, `audio/`, `sensors/`, `sysinfo/`, `settings/` |
 | `tools/` | `env.sh` (build environment), `watch.py` (talk to the watch over USB) |
 | `docs/hardware.md` | Pin map, chips and known traps |
 | `backups/` | Factory firmware images (not in git) |

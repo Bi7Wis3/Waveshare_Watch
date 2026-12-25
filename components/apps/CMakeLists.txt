@@ -2,6 +2,7 @@ idf_component_register(
     SRCS "apps.c"
          "clock/clock_app.c" "clock/face_digital.c" "clock/face_stack.c" "clock/face_analog.c" "clock/face_minimal.c" "clock/face_words.c"
          "launcher/launcher_app.c"
+         "panel/panel_app.c"
          "stopwatch/stopwatch_app.c"
          "timer/timer_app.c"
          "alarms/alarms_app.c"
