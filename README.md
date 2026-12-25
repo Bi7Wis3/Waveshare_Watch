@@ -7,9 +7,13 @@ that later grows into a private app store.
 
 | | | | |
 |:-:|:-:|:-:|:-:|
-| ![Clock](docs/screenshots/clock.png) | ![Apps](docs/screenshots/launcher.png) | ![Timer](docs/screenshots/timer.png) | ![Alarms](docs/screenshots/alarms.png) |
-| Clock | Apps | Timer | Alarms |
-| ![Steps](docs/screenshots/steps.png) | ![Wi-Fi](docs/screenshots/wifi.png) | ![Sensors](docs/screenshots/sensors.png) | ![Hardware](docs/screenshots/hardware.png) |
+| ![Clock](docs/screenshots/clock.png) | ![Quick settings](docs/screenshots/quick.png) | ![Apps](docs/screenshots/launcher.png) | ![Themes and backgrounds](docs/screenshots/theme.png) |
+| Clock | Quick settings | Apps | Themes and backgrounds |
+| ![Calculator](docs/screenshots/calculator.png) | ![Calendar](docs/screenshots/calendar.png) | ![Breathe](docs/screenshots/breathe.png) | ![Metronome](docs/screenshots/metronome.png) |
+| Calculator | Calendar | Breathe | Metronome |
+| ![Dice](docs/screenshots/dice.png) | ![Tilt](docs/screenshots/tilt.png) | ![Timer](docs/screenshots/timer.png) | ![Alarms](docs/screenshots/alarms.png) |
+| Dice | Tilt | Timer | Alarms |
+| ![Steps](docs/screenshots/steps.png) | ![Wi-Fi](docs/screenshots/wifi.png) | ![Sensors & I/O](docs/screenshots/sensors.png) | ![Hardware](docs/screenshots/hardware.png) |
 | Steps | Wi-Fi | Sensors & I/O | Hardware |
 
 ## What works
@@ -47,6 +51,10 @@ that later grows into a private app store.
 - **Steps** counted by the motion sensor's hardware pedometer; a daily total that rolls over at midnight.
 - **Power:** battery level and charging, brightness, screen off after a timeout, and the processor sleeps while
   the screen is dark on battery (wakes on touch, button or in time for the next alarm). Stays awake on USB.
+- **Bluetooth** (Low Energy), switched on and off in the quick settings; off by default. The watch shows up
+  as "esp-watch" and offers the standard battery and current-time services, so a phone app such as nRF Connect
+  can read the battery level and set the clock. There is no pairing yet: anyone in range can connect. While
+  Bluetooth is on the processor does not sleep, which costs battery.
 - **USB console** for setting the time, screenshots and diagnostics.
 
 ## Using the watch
