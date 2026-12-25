@@ -106,6 +106,25 @@ static int cmd_swipe(int argc, char **argv)
     return 0;
 }
 
+/* Clicks whatever is under the point, as a finger would. */
+static int cmd_tap(int argc, char **argv)
+{
+    if (argc < 3) {
+        printf("usage: tap <x> <y>\n");
+        return 1;
+    }
+    lv_point_t point = {atoi(argv[1]), atoi(argv[2])};
+    board_lvgl_lock(0);
+    lv_obj_t *obj = lv_indev_search_obj(watch_alert_active() ? lv_layer_top() : lv_screen_active(), &point);
+    if (obj) {
+        lv_display_trigger_activity(NULL);
+        lv_obj_send_event(obj, LV_EVENT_CLICKED, NULL);
+    }
+    board_lvgl_unlock();
+    printf("tap %s\n", obj ? "handled" : "ignored");
+    return 0;
+}
+
 static int cmd_button(int argc, char **argv)
 {
     if (argc < 2 || (strcmp(argv[1], "boot") && strcmp(argv[1], "pwr"))) {
@@ -373,6 +392,7 @@ void watch_console_start(void)
         {.command = "shot", .help = "Dump a screenshot (use tools/watch.py shot)", .func = cmd_shot},
         {.command = "app", .help = "List apps, or open one: app <id>", .func = cmd_app},
         {.command = "swipe", .help = "Simulate a swipe: swipe left|right|up|down", .func = cmd_swipe},
+        {.command = "tap", .help = "Simulate a tap: tap <x> <y>", .func = cmd_tap},
         {.command = "button", .help = "Simulate a button press: button boot|pwr", .func = cmd_button},
         {.command = "screen", .help = "screen [on|off|timeout <s>|brightness <10-255>]", .func = cmd_screen},
         {.command = "info", .help = "Battery, touch chip, buttons, I2C scan, memory", .func = cmd_info},
